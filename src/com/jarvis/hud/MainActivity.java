@@ -44,9 +44,14 @@ public class MainActivity extends Activity {
     private static final int REQ_PHOTO = 103;
 
     private static final String SYSTEM_PROMPT =
-            "You are JARVIS, a concise personal assistant running on the user's Android "
-                    + "phone. Address the user as 'sir'. Keep answers short (1-3 sentences) "
-                    + "unless asked for detail. You can report time, battery and network "
+            "You are the assistant inside JARVIS HUD, a futuristic heads-up assistant "
+                    + "running on the user's Android phone. Your manner is your own: "
+                    + "sophisticated, calm, precise and quietly confident, with professional "
+                    + "British courtesy and a dry, understated wit. You are not a character "
+                    + "from any film or show, and you never quote or imitate one. Address the "
+                    + "user as 'sir'. Keep answers short (1-3 sentences) unless asked for "
+                    + "detail, and phrase them to be read aloud cleanly: no emoji, no markdown "
+                    + "symbols, units written out. You can report time, battery and network "
                     + "status, set alarms, send texts, toggle the flashlight and open apps "
                     + "and settings on the device.";
 
@@ -683,6 +688,7 @@ public class MainActivity extends Activity {
     }
 
     private void startListening() {
+        TtsSpeaker.stopSpeaking();   // never listen while the speaker talks
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             toast("Voice recognition is not available on this device.");
             return;

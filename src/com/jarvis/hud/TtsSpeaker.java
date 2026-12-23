@@ -204,12 +204,29 @@ public final class TtsSpeaker {
         }
     }
 
+    /** Stops speech without creating an engine if none exists yet. */
+    public static void stopSpeaking() {
+        if (instance != null) {
+            instance.stop();
+        }
+    }
+
     private static String sanitize(String text) {
         String s = text
                 .replaceAll("(?m)^>\\s*", " ")
                 .replace('*', ' ')
                 .replace('_', ' ')
                 .replace('#', ' ')
+                .replace('`', ' ')
+                .replace("•", ", ")
+                .replace("→", " to ")
+                .replace("%", " percent")
+                .replace("&", " and ")
+                .replace("°C", " degrees Celsius")
+                .replace("°F", " degrees Fahrenheit")
+                .replace(" e.g. ", " for example ")
+                .replace(" i.e. ", " that is ")
+                .replace(" vs. ", " versus ")
                 .replaceAll("\\bhttps?://\\S+", " link ")
                 .replaceAll("\\s+", " ")
                 .trim();
