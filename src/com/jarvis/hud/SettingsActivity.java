@@ -29,6 +29,7 @@ public class SettingsActivity extends Activity {
     private Switch switchBubble;
     private Switch switchWake;
     private Switch switchVoice;
+    private Switch switchSound;
     private Spinner spinnerVoice;
     private SeekBar seekPitch;
     private SeekBar seekRate;
@@ -51,6 +52,7 @@ public class SettingsActivity extends Activity {
         switchBubble = findViewById(R.id.switchBubble);
         switchWake = findViewById(R.id.switchWake);
         switchVoice = findViewById(R.id.switchVoice);
+        switchSound = findViewById(R.id.switchSound);
         spinnerVoice = findViewById(R.id.spinnerVoice);
         seekPitch = findViewById(R.id.seekPitch);
         seekRate = findViewById(R.id.seekRate);
@@ -64,6 +66,7 @@ public class SettingsActivity extends Activity {
         switchBubble.setChecked(OverlayServiceRunning());
         switchWake.setChecked(AiClient.prefs(this).getBoolean("wake_enabled", true));
         switchVoice.setChecked(AiClient.prefs(this).getBoolean("voice_replies", true));
+        switchSound.setChecked(AiClient.prefs(this).getBoolean("hud_sounds", true));
 
         // Pitch 0.4..1.5 and speed 0.5..1.6, stored as floats.
         float pitch = AiClient.prefs(this).getFloat("tts_pitch", 0.8f);
@@ -294,6 +297,7 @@ public class SettingsActivity extends Activity {
                 .putFloat("tts_pitch", 0.4f + seekPitch.getProgress() / 10f)
                 .putFloat("tts_rate", 0.5f + seekRate.getProgress() / 20f)
                 .putBoolean("voice_replies", switchVoice.isChecked())
+                .putBoolean("hud_sounds", switchSound.isChecked())
                 .apply();
     }
 

@@ -109,6 +109,7 @@ public class MainActivity extends Activity {
         greeting.setText(AssistantEngine.greeting());
         String mode = AiClient.isConfigured(this) ? "CLOUD AI READY" : "LOCAL CORE READY";
         addBot("SYSTEMS ONLINE. JARVIS " + mode + ". Ask me anything, sir.", false);
+        HudSounds.play(this, HudSounds.BOOT);
         startBackgroundServices();
 
         handleLaunchExtras(getIntent());
@@ -282,6 +283,7 @@ public class MainActivity extends Activity {
         }
         input.setText("");
         addUser(text);
+        HudSounds.play(this, HudSounds.SEND);
         remember("user", text);
         respondTo(text);
     }
@@ -353,6 +355,7 @@ public class MainActivity extends Activity {
                         @Override
                         public void onError(String e) {
                             refreshStatus();
+                            HudSounds.play(MainActivity.this, HudSounds.ERROR);
                             addBot(e + " Falling back to the local core.", true);
                             runLocal(text);
                         }
@@ -382,7 +385,10 @@ public class MainActivity extends Activity {
                 || q.matches("^(type|tipe)\\s+.+")
                 || q.matches(".*\\b(what time|time is it|the time)\\b.*")
                 || q.matches(".*\\b(what date|date is it|what day|todays? date)\\b.*")
-                || q.matches(".*\\b(battery|charging)\\b.*");
+                || q.matches(".*\\b(battery|charging)\\b.*")
+                || q.matches(".*\\btimer\\b.*")
+                || q.matches(".*\\b(calendar|event|appointment)\\b.*")
+                || q.matches(".*\\d+(?:\\.\\d+)?\\s*(km|kg|mi|lbs?|miles?|c|f|celsius|fahrenheit)\\s+(to|in|into)\\s+.*");
     }
 
     private void runLocal(String text) {
@@ -693,6 +699,9 @@ public class MainActivity extends Activity {
         chatLog.addView(v, lp);
         scrollToBottom();
 
+        if (delay) {
+            HudSounds.play(this, HudSounds.REPLY);
+        }
         if (delay && AiClient.prefs(this).getBoolean("voice_replies", true)) {
             // Slight delay so the bubble lands before the voice starts.
             final String utterance = text;
@@ -712,6 +721,7 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- voice
 
     private void mic() {
+        HudSounds.play(this, HudSounds.MIC);
         if (listening && recognizer != null) {
             recognizer.cancel();
             listening = false;

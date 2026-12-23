@@ -146,6 +146,41 @@ public final class AssistantEngine {
             return webSearch(raw, ctx);
         }
 
+        // Timer: "timer for 5 minutes" / "set a timer 10 min"
+        if (q.contains("timer") || q.matches(".*\\bremind me in\\b.*")) {
+            Matcher tm = Pattern.compile(
+                    "(\\d+)\\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)").matcher(q);
+            if (tm.find()) {
+                int n = Integer.parseInt(tm.group(1));
+                String unit = tm.group(2);
+                int seconds = unit.startsWith("h") ? n * 3600
+                        : unit.startsWith("m") ? n * 60 : n;
+                try {
+                    Intent t = new Intent(AlarmClock.ACTION_SET_TIMER);
+                    t.putExtra(AlarmClock.EXTRA_LENGTH, seconds);
+                    t.putExtra(AlarmClock.EXTRA_MESSAGE, "JARVIS timer");
+                    t.putExtra(AlarmClock.EXTRA_SKIP_UI, true);
+                    ctx.startActivity(t);
+                    return "Timer set for " + n + " " + unit + ", sir.";
+                } catch (Exception e) {
+                    return "I could not reach a clock app to set the timer, sir.";
+                }
+            }
+            return "How long should the timer run, sir? Example: timer for 5 minutes";
+        }
+
+        // Calendar: "add event meeting tomorrow at 3pm"
+        if (q.matches(".*\\b(calendar|event|appointment)\\b.*")
+                && q.matches(".*\\b(add|create|schedule|new|put|set)\\b.*")) {
+            return addEvent(raw, ctx);
+        }
+
+        // Conversions: "10 km to miles", "30 c in f", "5 kg to pounds"
+        String conv = convert(q);
+        if (conv != null) {
+            return conv;
+        }
+
         // Alarms: "set alarm for 7:30 am"
         if (q.contains("alarm") || q.contains("wake me")) {
             Matcher am = Pattern.compile("(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?").matcher(q);
@@ -628,6 +663,153 @@ public final class AssistantEngine {
                     : "Searching Google for \"" + query + "\", sir.";
         } catch (Exception e) {
             return "I could not open a browser, sir.";
+        }
+    }
+
+    // ---------------------------------------------------- calendar & units
+
+    private static String addEvent(String raw, Context ctx) {
+        String title = raw == null ? "" : raw.trim()
+                .replaceAll("(?i)^(add|create|schedule|new|set|put)\\s+", "")
+                .replaceAll("(?i)\\b(event|appointment|to (the )?calendar|in (the )?calendar)\\b", " ")
+                .replaceAll("(?i)\\b(at|on|tomorrow|today)\\b.*$", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        if (title.isEmpty()) {
+            title = "Event";
+        }
+        Intent i = new Intent(Intent.ACTION_INSERT)
+                .setData(android.provider.CalendarContract.Events.CONTENT_URI)
+                .putExtra(android.provider.CalendarContract.Events.TITLE, title);
+        java.util.Calendar begin = parseWhen(raw);
+        String when = "";
+        if (begin != null) {
+            i.putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME,
+                    begin.getTimeInMillis());
+            i.putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME,
+                    begin.getTimeInMillis() + 3600_000L);
+            when = " (" + whenLabel(begin) + ")";
+        }
+        try {
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
+            return "Opening your calendar with \"" + title + "\"" + when
+                    + ", sir. Confirm and save.";
+        } catch (Exception e) {
+            return "I could not find a calendar app, sir.";
+        }
+    }
+
+    /** Reads "tomorrow at 3pm" / "today 14:30" / "at 9 am" into a time. */
+    private static java.util.Calendar parseWhen(String raw) {
+        String q = raw == null ? "" : raw.toLowerCase(Locale.ROOT);
+        Matcher m = Pattern.compile(
+                "(?:\\bat\\s+)?\\b(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)\\b").matcher(q);
+        if (!m.find()) {
+            m = Pattern.compile("\\bat\\s+(\\d{1,2})(?::(\\d{2}))?\\b").matcher(q);
+            if (!m.find()) {
+                return null;
+            }
+        }
+        int hour = Integer.parseInt(m.group(1));
+        int minute = m.group(2) != null ? Integer.parseInt(m.group(2)) : 0;
+        String mer = m.groupCount() >= 3 ? m.group(3) : null;
+        if ("pm".equals(mer) && hour < 12) {
+            hour += 12;
+        }
+        if ("am".equals(mer) && hour == 12) {
+            hour = 0;
+        }
+        if (hour > 23 || minute > 59) {
+            return null;
+        }
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        if (q.contains("tomorrow")) {
+            c.add(java.util.Calendar.DAY_OF_MONTH, 1);
+        }
+        c.set(java.util.Calendar.HOUR_OF_DAY, hour);
+        c.set(java.util.Calendar.MINUTE, minute);
+        c.set(java.util.Calendar.SECOND, 0);
+        return c;
+    }
+
+    private static String whenLabel(java.util.Calendar c) {
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        String day = c.get(java.util.Calendar.DAY_OF_YEAR) == now.get(java.util.Calendar.DAY_OF_YEAR)
+                ? "today" : "tomorrow";
+        return day + " at " + String.format(Locale.US, "%02d:%02d",
+                c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE));
+    }
+
+    /** Handles "10 km to miles" style conversions; null if not one. */
+    private static String convert(String q) {
+        Matcher m = Pattern.compile(
+                "(\\d+(?:\\.\\d+)?)\\s*(km|kilometers?|mi|miles?|kg|kilograms?|lbs?|pounds?"
+                        + "|c|f|celsius|fahrenheit)\\s+(?:to|in|into)\\s+"
+                        + "(km|kilometers?|mi|miles?|kg|kilograms?|lbs?|pounds?"
+                        + "|c|f|celsius|fahrenheit)").matcher(q);
+        if (!m.find()) {
+            return null;
+        }
+        double v = Double.parseDouble(m.group(1));
+        String from = normUnit(m.group(2));
+        String to = normUnit(m.group(3));
+        String fromLabel = unitLabel(from);
+        String toLabel = unitLabel(to);
+        double out;
+        if ("c".equals(from) && "f".equals(to)) {
+            out = v * 9 / 5 + 32;
+        } else if ("f".equals(from) && "c".equals(to)) {
+            out = (v - 32) * 5 / 9;
+        } else if ("km".equals(from) && "mi".equals(to)) {
+            out = v / 1.609344;
+        } else if ("mi".equals(from) && "km".equals(to)) {
+            out = v * 1.609344;
+        } else if ("kg".equals(from) && "lb".equals(to)) {
+            out = v / 0.45359237;
+        } else if ("lb".equals(from) && "kg".equals(to)) {
+            out = v * 0.45359237;
+        } else {
+            return "Those units do not convert into each other, sir.";
+        }
+        return round2(v) + " " + fromLabel + " is " + round2(out) + " " + toLabel + ", sir.";
+    }
+
+    /** Two decimals at most, whole numbers without a decimal point. */
+    private static String round2(double v) {
+        if (Math.abs(v - Math.round(v)) < 0.005) {
+            return String.valueOf(Math.round(v));
+        }
+        return String.format(Locale.US, "%.2f", v);
+    }
+
+    private static String normUnit(String s) {
+        if (s.contains("kilometer") || s.equals("km")) {
+            return "km";
+        }
+        if (s.contains("kilogram") || s.equals("kg")) {
+            return "kg";
+        }
+        if (s.contains("mile") || s.equals("mi")) {
+            return "mi";
+        }
+        if (s.contains("pound") || s.equals("lb") || s.equals("lbs")) {
+            return "lb";
+        }
+        if (s.contains("celsius") || s.equals("c")) {
+            return "c";
+        }
+        return "f";
+    }
+
+    private static String unitLabel(String u) {
+        switch (u) {
+            case "km": return "kilometers";
+            case "mi": return "miles";
+            case "kg": return "kilograms";
+            case "lb": return "pounds";
+            case "c": return "degrees Celsius";
+            default: return "degrees Fahrenheit";
         }
     }
 
