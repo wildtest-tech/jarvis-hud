@@ -35,6 +35,9 @@ assets or code were copied from any existing app.
 - `find whatsapp` — dry-run lookup: reports the exact app and package
   it would launch, without opening it
 - `open wifi/bluetooth/sound/display settings`
+- `make a note saying call the plumber` — writes it into your notes app
+- `type hello` — types into the text field on screen (screen agent)
+- `search google for electric cars` / `open google and search the weather`
 - `take photo` — captures and saves to `Pictures/JARVIS`
 - `what is the weather in kuala lumpur` — live conditions via wttr.in
 - Microphone button for voice input (Android speech recognition)

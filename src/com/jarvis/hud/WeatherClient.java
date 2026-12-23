@@ -10,8 +10,14 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
-/** Keyless current-conditions lookup via wttr.in (plain-text one-liner). */
+/**
+ * Keyless current-conditions lookup. Tries wttr.in first, then falls
+ * back to IP geolocation plus open-meteo so weather keeps working when
+ * one service is down.
+ */
 public final class WeatherClient {
 
     public interface Callback {
@@ -26,39 +32,155 @@ public final class WeatherClient {
     public static void fetch(String place, Callback cb) {
         final String p = place == null ? "" : place.trim();
         new Thread(() -> {
-            try {
-                String encoded = p.isEmpty() ? ""
-                        : URLEncoder.encode(p, "UTF-8").replace("+", "%20");
-                URL url = new URL("https://wttr.in/" + encoded + "?format=3");
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                conn.setConnectTimeout(15000);
-                conn.setReadTimeout(15000);
-                conn.setRequestProperty("User-Agent", "curl/8");
-
-                InputStream is = conn.getInputStream();
-                BufferedReader r = new BufferedReader(
-                        new InputStreamReader(is, StandardCharsets.UTF_8));
-                StringBuilder sb = new StringBuilder();
-                String line;
-                while ((line = r.readLine()) != null) {
-                    if (!line.trim().isEmpty()) {
-                        sb.append(line.trim()).append(' ');
+            String out = tryWttr(p);
+            if (out == null && !p.isEmpty()) {
+                out = tryWttr("");   // wttr.in guesses location by IP
+            }
+            if (out == null) {
+                String[] geo = ipLocation();   // {city, lat, lon}
+                if (geo != null) {
+                    String meteo = tryOpenMeteo(geo[1], geo[2]);
+                    if (meteo != null) {
+                        out = geo[0] + ": " + meteo;
                     }
                 }
-                r.close();
-                conn.disconnect();
-
-                String out = sb.toString().trim();
-                if (out.isEmpty() || out.startsWith("Unknown")
-                        || out.startsWith("Sorry") || out.contains("3 requests")) {
-                    onError(cb, "I could not read the weather for that place, sir.");
-                    return;
-                }
-                onResult(cb, out);
-            } catch (Exception e) {
-                onError(cb, "The weather service is unreachable right now, sir.");
             }
+            if (out == null) {
+                onError(cb, "The weather service is unreachable right now, sir.");
+                return;
+            }
+            onResult(cb, out);
         }, "jarvis-weather").start();
+    }
+
+    // ------------------------------------------------------------- providers
+
+    private static String tryWttr(String place) {
+        try {
+            String encoded = place.isEmpty() ? ""
+                    : URLEncoder.encode(place, "UTF-8").replace("+", "%20");
+            HttpURLConnection conn = open("https://wttr.in/" + encoded + "?format=3");
+            String body = read(conn);
+            conn.disconnect();
+            if (body == null) {
+                return null;
+            }
+            String out = body.trim();
+            if (out.isEmpty() || out.startsWith("<") || out.startsWith("Unknown")
+                    || out.startsWith("Sorry") || out.contains("3 requests")) {
+                return null;
+            }
+            return clean(out);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Returns {city, latitude, longitude} or null. */
+    private static String[] ipLocation() {
+        try {
+            HttpURLConnection conn = open("https://ipapi.co/json/");
+            String body = read(conn);
+            conn.disconnect();
+            if (body == null) {
+                return null;
+            }
+            String city = group(body, "\"city\"\\s*:\\s*\"([^\"]+)\"");
+            String lat = group(body, "\"latitude\"\\s*:\\s*(-?[0-9.]+)");
+            String lon = group(body, "\"longitude\"\\s*:\\s*(-?[0-9.]+)");
+            if (lat == null || lon == null) {
+                return null;
+            }
+            return new String[]{city == null ? "your area" : city, lat, lon};
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String tryOpenMeteo(String lat, String lon) {
+        try {
+            HttpURLConnection conn = open("https://api.open-meteo.com/v1/forecast"
+                    + "?latitude=" + lat + "&longitude=" + lon + "&current_weather=true");
+            String body = read(conn);
+            conn.disconnect();
+            if (body == null) {
+                return null;
+            }
+            String temp = group(body, "\"temperature\"\\s*:\\s*(-?[0-9.]+)");
+            String code = group(body, "\"weathercode\"\\s*:\\s*(\\d+)");
+            if (temp == null) {
+                return null;
+            }
+            int t = (int) Math.round(Double.parseDouble(temp));
+            return describe(code == null ? -1 : Integer.parseInt(code))
+                    + ", " + (t >= 0 ? "+" : "") + t + "°C";
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** WMO weather code to a short spoken description. */
+    private static String describe(int code) {
+        if (code == 0) {
+            return "clear";
+        }
+        if (code >= 1 && code <= 3) {
+            return "partly cloudy";
+        }
+        if (code == 45 || code == 48) {
+            return "foggy";
+        }
+        if (code >= 51 && code <= 57) {
+            return "drizzle";
+        }
+        if (code >= 61 && code <= 67) {
+            return "rain";
+        }
+        if (code >= 71 && code <= 77) {
+            return "snow";
+        }
+        if (code >= 80 && code <= 82) {
+            return "showers";
+        }
+        if (code >= 95) {
+            return "thunderstorm";
+        }
+        return "cloudy";
+    }
+
+    // --------------------------------------------------------------- helpers
+
+    private static HttpURLConnection open(String url) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        conn.setConnectTimeout(8000);
+        conn.setReadTimeout(8000);
+        conn.setRequestProperty("User-Agent", "curl/8");
+        return conn;
+    }
+
+    private static String read(HttpURLConnection conn) throws Exception {
+        InputStream is = conn.getInputStream();
+        BufferedReader r = new BufferedReader(
+                new InputStreamReader(is, StandardCharsets.UTF_8));
+        StringBuilder sb = new StringBuilder();
+        String line;
+        while ((line = r.readLine()) != null) {
+            sb.append(line).append('\n');
+        }
+        r.close();
+        return sb.toString();
+    }
+
+    private static String group(String body, String regex) {
+        Matcher m = Pattern.compile(regex).matcher(body);
+        return m.find() ? m.group(1) : null;
+    }
+
+    /** Keeps only characters that read well aloud (drops emoji etc.). */
+    private static String clean(String s) {
+        return s.replaceAll("[^\\p{L}\\p{N}\\s.,:;'\\-+/%°()]", "")
+                .replaceAll("\\s+", " ")
+                .trim();
     }
 
     private static void onResult(Callback cb, String text) {

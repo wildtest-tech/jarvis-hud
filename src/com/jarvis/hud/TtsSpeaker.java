@@ -224,6 +224,7 @@ public final class TtsSpeaker {
                 .replace("&", " and ")
                 .replace("°C", " degrees Celsius")
                 .replace("°F", " degrees Fahrenheit")
+                .replaceAll("[\\uFE0F\\p{So}\\p{Sk}]", " ")
                 .replace(" e.g. ", " for example ")
                 .replace(" i.e. ", " that is ")
                 .replace(" vs. ", " versus ")

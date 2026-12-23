@@ -217,4 +217,59 @@ public class ScreenAgentService extends AccessibilityService {
             return false;
         }
     }
+
+    /**
+     * Types text into the focused (or first visible) editable field.
+     * Returns false when no field is available on screen.
+     */
+    public static boolean typeText(String text) {
+        ScreenAgentService s = instance;
+        if (s == null || text == null || text.isEmpty()) {
+            return false;
+        }
+        AccessibilityNodeInfo root;
+        try {
+            root = s.getRootInActiveWindow();
+        } catch (Exception e) {
+            return false;
+        }
+        if (root == null) {
+            return false;
+        }
+        AccessibilityNodeInfo field = findEditable(root);
+        if (field == null) {
+            return false;
+        }
+        android.os.Bundle args = new android.os.Bundle();
+        args.putCharSequence(
+                AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+        if (field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
+            return true;
+        }
+        field.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+        return field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+    }
+
+    private static AccessibilityNodeInfo findEditable(AccessibilityNodeInfo n) {
+        if (n == null) {
+            return null;
+        }
+        if (n.isEditable() && n.isVisibleToUser()) {
+            return n;
+        }
+        int count = n.getChildCount();
+        for (int i = 0; i < count; i++) {
+            AccessibilityNodeInfo child = null;
+            try {
+                child = n.getChild(i);
+            } catch (Exception ignored) {
+                // Stale node.
+            }
+            AccessibilityNodeInfo found = findEditable(child);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
 }

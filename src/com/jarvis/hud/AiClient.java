@@ -50,8 +50,8 @@ public final class AiClient {
             try {
                 URL url = new URL(base + "/chat/completions");
                 HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                conn.setConnectTimeout(20000);
-                conn.setReadTimeout(60000);
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(25000);
                 conn.setRequestMethod("POST");
                 conn.setRequestProperty("Content-Type", "application/json");
                 conn.setRequestProperty("Authorization", "Bearer " + key);

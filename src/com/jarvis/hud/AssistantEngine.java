@@ -129,6 +129,23 @@ public final class AssistantEngine {
 
     /** Commands that act on the device. Returns null when none match. */
     private static String skills(String q, String raw, Context ctx) {
+        // Notes: "open note app and make a new note and type hello"
+        if (q.matches(".*\\bnotes?\\b.*")
+                && q.matches(".*\\b(make|new|create|write|add|type|tipe|take|open|save)\\b.*")) {
+            return writeNote(raw, ctx);
+        }
+
+        // Typing into whatever field is on screen: "type hello"
+        if (q.matches("^(type|tipe)\\s+.+")) {
+            return typeIntoField(raw);
+        }
+
+        // Web search: "search google for X" / "open google and search the weather"
+        if ((q.contains("search") || q.contains("google"))
+                && !q.contains("alarm") && !q.contains("app")) {
+            return webSearch(raw, ctx);
+        }
+
         // Alarms: "set alarm for 7:30 am"
         if (q.contains("alarm") || q.contains("wake me")) {
             Matcher am = Pattern.compile("(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?").matcher(q);
@@ -308,8 +325,7 @@ public final class AssistantEngine {
         if (q.equals("jarvis") || q.equals("hey jarvis") || q.equals("hello jarvis")) {
             return "At your service, sir.";
         }
-        if (q.matches("^(hello|hi|hey|yo|good (morning|afternoon|evening|night)).*")
-                || q.matches(".*\\b(hello|hey)\\b.*")) {
+        if (q.matches("^(hello|hi|hey|yo|good (morning|afternoon|evening|night)).*")) {
             return greeting() + " How can I help?";
         }
         if (q.contains("time")) {
@@ -518,6 +534,103 @@ public final class AssistantEngine {
     }
 
     /** Resolves a contact name to {number, display name}, or null. */
+    // ------------------------------------------------------- notes & typing
+
+    private static String writeNote(String raw, Context ctx) {
+        String text = noteText(raw);
+        if (text.isEmpty()) {
+            return "What should I write in the note, sir? "
+                    + "Try: make a note saying call the plumber";
+        }
+        Intent send = new Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, text);
+        PackageManager pm = ctx.getPackageManager();
+        String[] candidates = {"com.vivo.notes", "com.google.android.keep",
+                "com.daybook.diary", "com.android.notes"};
+        ResolveInfo ri = null;
+        String pkg = null;
+        for (String p : candidates) {
+            send.setPackage(p);
+            ri = pm.resolveActivity(send, 0);
+            if (ri != null) {
+                pkg = p;
+                break;
+            }
+        }
+        send.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            if (pkg != null) {
+                ctx.startActivity(send);
+                CharSequence label = ri.loadLabel(pm);
+                return "New note with \"" + text + "\" is ready in "
+                        + label + ", sir. Just tap save.";
+            }
+            if (ScreenAgentService.isRunning() && ScreenAgentService.typeText(text)) {
+                return "Typed \"" + text + "\" into the field on screen, sir.";
+            }
+            return "I could not find a notes app to write into, sir.";
+        } catch (Exception e) {
+            return "The notes app refused the note, sir.";
+        }
+    }
+
+    /** The text to keep from a "make a note saying ..." style command. */
+    private static String noteText(String raw) {
+        String t = raw == null ? "" : raw.trim();
+        Matcher m = Pattern.compile(
+                "(?i)^.*\\b(?:type|tipe|write|say|saying|with|containing|text)\\s+(.+)$")
+                .matcher(t);
+        String out = null;
+        if (m.find()) {
+            out = m.group(1);
+        } else {
+            m = Pattern.compile("(?i)\\bnote\\b\\s*(?:saying|that says|:)?\\s*(.+)$").matcher(t);
+            if (m.find()) {
+                out = m.group(1);
+            }
+        }
+        if (out == null) {
+            return "";
+        }
+        return out.replaceFirst("(?i)\\s+(in|into|to)\\s+(a\\s+)?notes?.*$", "")
+                .replaceAll("^[\"'`\\s]+|[\"'`\\s]+$", "")
+                .trim();
+    }
+
+    private static String typeIntoField(String raw) {
+        String text = raw == null ? "" : raw.trim()
+                .replaceFirst("(?i)^(type|tipe)\\s+", "");
+        if (text.isEmpty()) {
+            return "What should I type, sir?";
+        }
+        if (!ScreenAgentService.isRunning()) {
+            return "I need the screen agent to type, sir. Enable it in CFG first.";
+        }
+        boolean ok = ScreenAgentService.typeText(text);
+        return ok ? "Typed it, sir."
+                : "I could not find a text field on screen, sir. Open one first.";
+    }
+
+    private static String webSearch(String raw, Context ctx) {
+        String query = raw == null ? "" : raw.trim()
+                .replaceAll("(?i)\\b(can|could|would|you|please|open|google|search|look|up|for|the|web|online|about|internet|me|tell)\\b", " ")
+                .replaceAll("[^\\p{L}\\p{N}\\s]", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        String url = query.isEmpty() ? "https://www.google.com/"
+                : "https://www.google.com/search?q=" + Uri.encode(query);
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
+            return query.isEmpty() ? "Opening Google, sir."
+                    : "Searching Google for \"" + query + "\", sir.";
+        } catch (Exception e) {
+            return "I could not open a browser, sir.";
+        }
+    }
+
     private static String[] lookupNumber(Context ctx, String name) {
         Uri uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
                 Uri.encode(name));

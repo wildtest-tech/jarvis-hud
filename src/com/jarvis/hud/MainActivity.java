@@ -111,16 +111,7 @@ public class MainActivity extends Activity {
         addBot("SYSTEMS ONLINE. JARVIS " + mode + ". Ask me anything, sir.", false);
         startBackgroundServices();
 
-        String test = getIntent().getStringExtra("cfg_test_message");
-        if (test != null && !test.isEmpty()) {
-            input.setText(test);
-            send();
-        }
-
-        // Lets automated checks open the configuration screen.
-        if (flag(getIntent(), "cfg_open_settings")) {
-            startActivity(new Intent(this, SettingsActivity.class));
-        }
+        handleLaunchExtras(getIntent());
 
         // Credits only on a genuine app open — never over a wake-word
         // launch or an automated test run.
@@ -132,6 +123,16 @@ public class MainActivity extends Activity {
         if (!automated) {
             showCredits();
         }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleSetupIntent(intent);
+        // A command delivered to an already-running HUD (wake word,
+        // remote launch) must still execute.
+        handleLaunchExtras(intent);
     }
 
     /** Reads a true/false extra whether am sent it as string or boolean. */
@@ -214,6 +215,21 @@ public class MainActivity extends Activity {
         if (i.getBooleanExtra("cfg_start_voice", false)) {
             i.removeExtra("cfg_start_voice");
             pendingVoice = true;
+        }
+    }
+
+    /** Runs the commands carried by a launch intent (also on re-launch). */
+    private void handleLaunchExtras(Intent i) {
+        if (i == null) {
+            return;
+        }
+        String test = i.getStringExtra("cfg_test_message");
+        if (test != null && !test.isEmpty()) {
+            input.setText(test);
+            send();
+        }
+        if (flag(i, "cfg_open_settings")) {
+            startActivity(new Intent(this, SettingsActivity.class));
         }
     }
 
@@ -308,21 +324,35 @@ public class MainActivity extends Activity {
             return;
         }
 
+        // Typing needs the accessibility service, which may still be
+        // reconnecting for a second after a fresh launch.
+        if (text.toLowerCase(Locale.ROOT).matches("^(type|tipe)\\s+.+")) {
+            if (ScreenAgentService.isRunning()) {
+                runLocal(text);
+            } else {
+                input.postDelayed(() -> runLocal(text), 3000);
+            }
+            return;
+        }
+
         if (AiClient.isConfigured(this) && !looksLikeDeviceCommand(text)) {
             String status = "Live device status: battery "
                     + AssistantEngine.batteryPercent(this) + "%, network "
                     + AssistantEngine.networkType(this) + ", local time "
                     + AssistantEngine.timeLine() + ".";
+            cellStatus.setText("THINKING");
             AiClient.ask(this, SYSTEM_PROMPT + " " + status, history, text,
                     new AiClient.Callback() {
                         @Override
                         public void onReply(String r) {
+                            refreshStatus();
                             remember("assistant", r);
                             addBot(r, true);
                         }
 
                         @Override
                         public void onError(String e) {
+                            refreshStatus();
                             addBot(e + " Falling back to the local core.", true);
                             runLocal(text);
                         }
@@ -346,7 +376,13 @@ public class MainActivity extends Activity {
                 || q.matches(".*(open|launch|start)\\s+\\w+.*")
                 || q.matches("^(list|show)\\s+.*\\bapps?\\b")
                 || q.matches("^find\\s+(?:app\\s+)?[a-z0-9]+(?:\\s+[a-z0-9]+)?$")
-                || q.matches(".*\\d\\s*[+\\-*/x]\\s*\\d.*");
+                || q.matches(".*\\d\\s*[+\\-*/x]\\s*\\d.*")
+                || q.matches(".*\\b(search|google)\\b.*")
+                || q.matches(".*\\bnotes?\\b.*")
+                || q.matches("^(type|tipe)\\s+.+")
+                || q.matches(".*\\b(what time|time is it|the time)\\b.*")
+                || q.matches(".*\\b(what date|date is it|what day|todays? date)\\b.*")
+                || q.matches(".*\\b(battery|charging)\\b.*");
     }
 
     private void runLocal(String text) {
@@ -417,6 +453,10 @@ public class MainActivity extends Activity {
 
     private boolean isWeatherRequest(String text) {
         String q = text.toLowerCase(Locale.ROOT);
+        if (q.matches(".*\\b(open|launch|start)\\b.*\\b(app|google|browser|chrome)\\b.*")
+                || q.contains("search")) {
+            return false;   // that is an app launch or a web search
+        }
         return q.contains("weather") || q.contains("temperature")
                 || q.contains("forecast") || q.contains("how hot");
     }
@@ -426,11 +466,12 @@ public class MainActivity extends Activity {
         String q = text.toLowerCase(Locale.ROOT)
                 .replaceAll("\\b(what('s| is)?|whats|how|hot|the|weather|temperature"
                         + "|forecast|degrees|degree|today|now|please|at|in|for|of"
-                        + "|a|an|is|it|like|outside)\\b", " ")
+                        + "|a|an|is|it|like|outside|can|could|would|you|tell|me"
+                        + "|right|currently|about|open|google|search|app)\\b", " ")
                 .replaceAll("[^a-z0-9 ]", " ")
                 .replaceAll("\\s+", " ")
                 .trim();
-        return q.length() > 40 ? "" : q;
+        return q.split(" ").length > 3 ? "" : q;
     }
 
     // -------------------------------------------------------- screen agent
