@@ -28,7 +28,12 @@ assets or code were copied from any existing app.
 - `set alarm for 7:30 am`
 - `torch on` / `flashlight off`
 - `volume up` / `volume down` / `volume mute`
-- `open youtube` — launches any installed app
+- `open youtube` — launches any installed app; the verb can appear
+  anywhere ("please open the gallery") and spoken aliases are
+  understood (`yt`, `wa`, `ig`, `fb`, `tg`, `cam`…)
+- `list apps` — shows everything JARVIS can open (with count)
+- `find whatsapp` — dry-run lookup: reports the exact app and package
+  it would launch, without opening it
 - `open wifi/bluetooth/sound/display settings`
 - `take photo` — captures and saves to `Pictures/JARVIS`
 - `what is the weather in kuala lumpur` — live conditions via wttr.in

@@ -112,7 +112,15 @@ public class MainActivity extends Activity {
             send();
         }
 
-        if (!getIntent().getBooleanExtra("cfg_silent", false)) {
+        // Credits only on a genuine app open — never over a wake-word
+        // launch or an automated test run.
+        Intent setup = getIntent();
+        boolean automated = setup != null && (
+                setup.getBooleanExtra("cfg_silent", false)
+                        || setup.getBooleanExtra("cfg_start_voice", false)
+                        || (setup.getStringExtra("cfg_test_message") != null
+                        && !setup.getStringExtra("cfg_test_message").isEmpty()));
+        if (!automated) {
             showCredits();
         }
     }
@@ -320,6 +328,8 @@ public class MainActivity extends Activity {
                 || q.contains("volume")
                 || q.contains("settings")
                 || q.matches(".*(open|launch|start)\\s+\\w+.*")
+                || q.matches("^(list|show)\\s+.*\\bapps?\\b")
+                || q.matches("^find\\s+(?:app\\s+)?[a-z0-9]+(?:\\s+[a-z0-9]+)?$")
                 || q.matches(".*\\d\\s*[+\\-*/x]\\s*\\d.*");
     }
 

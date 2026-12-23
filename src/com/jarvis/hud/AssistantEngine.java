@@ -260,11 +260,37 @@ public final class AssistantEngine {
             }
         }
 
-        // Launch another app: "open youtube"
-        if (q.startsWith("open ") || q.startsWith("launch ") || q.startsWith("start ")) {
-            String name = q.replaceFirst("^(open|launch|start)\\s+", "").trim();
+        // Diagnostics: "list apps", "find whatsapp"
+        if (q.matches("^(list|show)\\s+(?:my\\s+|all\\s+)?(?:installed\\s+)?apps?\\b.*")
+                || q.contains("what apps do you have")) {
+            return listApps(ctx);
+        }
+        Matcher fm = Pattern.compile("^find\\s+(?:app\\s+)?([a-z0-9][a-z0-9 .'_-]*)$")
+                .matcher(q);
+        if (fm.find()) {
+            String found = findApp(fm.group(1), ctx);
+            if (found != null) {
+                return found;
+            }
+        }
+
+        // Launch another app: "open youtube", "please open the gallery",
+        // "launch telegram for me" — the verb may appear anywhere.
+        Matcher om = Pattern.compile(
+                "\\b(?:open|launch|start)\\s+(?:the\\s+|my\\s+|an?\\s+)?"
+                        + "([a-z0-9][a-z0-9 .'_-]*)").matcher(q);
+        if (om.find()) {
+            String name = cleanAppName(om.group(1));
             if (!name.isEmpty()) {
-                return openApp(name, ctx);
+                ResolveInfo hit = matchApp(name, ctx);
+                if (hit != null) {
+                    return launchApp(hit, ctx);
+                }
+                // Only complain when it was phrased as a direct order.
+                if (q.matches("^(open|launch|start)\\b.*")) {
+                    return "I could not find an app called \"" + name
+                            + "\", sir. Say \"list apps\" to see what I can open.";
+                }
             }
         }
 
@@ -332,32 +358,163 @@ public final class AssistantEngine {
 
     // ---------------------------------------------------------------- helpers
 
-    private static String openApp(String name, Context ctx) {
+    /** Words stripped from a spoken app name before matching. */
+    private static final List<String> APP_FILLER = java.util.Arrays.asList(
+            "the", "my", "an", "a", "app", "apps", "application", "please",
+            "kindly", "now", "for", "me", "up", "on", "to", "and", "of",
+            "some", "this", "that", "is", "it", "device", "phone", "sir");
+
+    /** Short spoken forms mapped to the real name. */
+    private static final java.util.Map<String, String> APP_ALIASES = new java.util.HashMap<>();
+
+    static {
+        APP_ALIASES.put("yt", "youtube");
+        APP_ALIASES.put("wa", "whatsapp");
+        APP_ALIASES.put("wapp", "whatsapp");
+        APP_ALIASES.put("ig", "instagram");
+        APP_ALIASES.put("insta", "instagram");
+        APP_ALIASES.put("fb", "facebook");
+        APP_ALIASES.put("tw", "twitter");
+        APP_ALIASES.put("tg", "telegram");
+        APP_ALIASES.put("msg", "messages");
+        APP_ALIASES.put("sms", "messages");
+        APP_ALIASES.put("cal", "calendar");
+        APP_ALIASES.put("cam", "camera");
+        APP_ALIASES.put("gm", "gmail");
+        APP_ALIASES.put("maps", "maps");
+        APP_ALIASES.put("store", "play store");
+        APP_ALIASES.put("play", "play store");
+    }
+
+    /** Lowercases, drops punctuation and removes filler words. */
+    private static String cleanAppName(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String s = raw.toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9 .'_-]", " ")
+                .replaceAll("\\b(open|launch|start)\\b.*$", "")
+                .replaceAll("\\s+", " ")
+                .trim();
+        StringBuilder sb = new StringBuilder(s.length());
+        for (String token : s.split(" ")) {
+            if (token.isEmpty() || APP_FILLER.contains(token)) {
+                continue;
+            }
+            if (sb.length() > 0) {
+                sb.append(' ');
+            }
+            sb.append(token);
+        }
+        return sb.toString();
+    }
+
+    private static List<ResolveInfo> launcherApps(Context ctx) {
         Intent probe = new Intent(Intent.ACTION_MAIN);
         probe.addCategory(Intent.CATEGORY_LAUNCHER);
+        return ctx.getPackageManager().queryIntentActivities(probe, 0);
+    }
+
+    /**
+     * Best-scoring match for a spoken name against installed launcher
+     * apps. Scores: 0 exact, 1 prefix, 2 substring, 3 package segment.
+     */
+    private static ResolveInfo matchApp(String name, Context ctx) {
+        String want = cleanAppName(name);
+        if (want.isEmpty()) {
+            return null;
+        }
+        String alias = APP_ALIASES.get(want);
+        String alt = alias != null ? alias : want;
         PackageManager pm = ctx.getPackageManager();
-        List<ResolveInfo> apps = pm.queryIntentActivities(probe, 0);
-        for (ResolveInfo ri : apps) {
+        ResolveInfo best = null;
+        int bestScore = 99;
+        for (ResolveInfo ri : launcherApps(ctx)) {
             if (ri.activityInfo == null) {
                 continue;
             }
-            String label = ri.loadLabel(pm).toString();
-            String labelLc = label.toLowerCase(Locale.ROOT);
-            if (labelLc.equals(name) || labelLc.contains(name) || name.contains(labelLc)) {
-                Intent launch = new Intent(Intent.ACTION_MAIN);
-                launch.addCategory(Intent.CATEGORY_LAUNCHER);
-                launch.setComponent(new ComponentName(
-                        ri.activityInfo.packageName, ri.activityInfo.name));
-                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                try {
-                    ctx.startActivity(launch);
-                    return "Opening " + label + ", sir.";
-                } catch (Exception e) {
-                    return "I could not open " + label + ", sir.";
-                }
+            String label = ri.loadLabel(pm).toString().toLowerCase(Locale.ROOT);
+            String pkg = ri.activityInfo.packageName.toLowerCase(Locale.ROOT);
+            String seg = pkg.substring(pkg.lastIndexOf('.') + 1);
+            int score = 99;
+            if (label.equals(alt) || seg.equals(alt)) {
+                score = 0;
+            } else if (label.startsWith(alt)
+                    || (alt.startsWith(label) && label.length() >= 4)) {
+                score = 1;
+            } else if ((label.contains(alt) || alt.contains(label))
+                    && Math.min(label.length(), alt.length()) >= 3) {
+                score = 2;
+            } else if (alt.length() >= 3 && seg.contains(alt)) {
+                score = 3;
+            }
+            if (score < bestScore) {
+                bestScore = score;
+                best = ri;
             }
         }
-        return "I could not find an app called \"" + name + "\", sir.";
+        return bestScore <= 3 ? best : null;
+    }
+
+    private static String launchApp(ResolveInfo ri, Context ctx) {
+        PackageManager pm = ctx.getPackageManager();
+        String label = ri.loadLabel(pm).toString();
+        try {
+            Intent launch = new Intent(Intent.ACTION_MAIN);
+            launch.addCategory(Intent.CATEGORY_LAUNCHER);
+            launch.setComponent(new ComponentName(
+                    ri.activityInfo.packageName, ri.activityInfo.name));
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(launch);
+            return "Opening " + label + ", sir.";
+        } catch (Exception e) {
+            return "I could not open " + label + ", sir.";
+        }
+    }
+
+    /** Dry-run resolution used by "find X". */
+    private static String findApp(String name, Context ctx) {
+        ResolveInfo hit = matchApp(name, ctx);
+        if (hit == null) {
+            return "I could not find an app called \"" + cleanAppName(name)
+                    + "\", sir. Say \"list apps\" to see what I can open.";
+        }
+        PackageManager pm = ctx.getPackageManager();
+        return "Found " + hit.loadLabel(pm).toString() + " ("
+                + hit.activityInfo.packageName + "), sir. Say \"open "
+                + hit.loadLabel(pm).toString() + "\" to launch it.";
+    }
+
+    private static String listApps(Context ctx) {
+        PackageManager pm = ctx.getPackageManager();
+        java.util.TreeSet<String> labels = new java.util.TreeSet<>();
+        for (ResolveInfo ri : launcherApps(ctx)) {
+            if (ri.activityInfo != null) {
+                labels.add(ri.loadLabel(pm).toString());
+            }
+        }
+        if (labels.isEmpty()) {
+            return "I cannot see any apps to open, sir.";
+        }
+        int total = labels.size();
+        StringBuilder sb = new StringBuilder();
+        sb.append("I can open ").append(total).append(" apps, sir: ");
+        int shown = 0;
+        for (String label : labels) {
+            if (shown >= 40) {
+                sb.append("…");
+                break;
+            }
+            if (shown > 0) {
+                sb.append(", ");
+            }
+            sb.append(label);
+            shown++;
+        }
+        if (total > shown) {
+            // Trailing ellipsis already appended above when capped.
+        }
+        return sb.toString();
     }
 
     /** Resolves a contact name to {number, display name}, or null. */
