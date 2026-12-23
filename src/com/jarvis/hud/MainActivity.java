@@ -1,0 +1,527 @@
+package com.jarvis.hud;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.MediaStore;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+
+    private static final int REQ_MIC = 101;
+    private static final int REQ_PERM = 102;
+    private static final int REQ_PHOTO = 103;
+
+    private static final String SYSTEM_PROMPT =
+            "You are JARVIS, a concise personal assistant running on the user's Android "
+                    + "phone. Address the user as 'sir'. Keep answers short (1-3 sentences) "
+                    + "unless asked for detail. You can report time, battery and network "
+                    + "status, set alarms, send texts, toggle the flashlight and open apps "
+                    + "and settings on the device.";
+
+    private TextView clock;
+    private TextView subtitle;
+    private TextView greeting;
+    private TextView cellBattery;
+    private TextView cellNet;
+    private TextView cellStatus;
+    private EditText input;
+    private LinearLayout chatLog;
+    private ScrollView scroll;
+
+    private SpeechRecognizer recognizer;
+    private boolean listening = false;
+
+    private String pendingRetry;
+    private final List<String> history = new ArrayList<>();
+
+    private final Handler ticker = new Handler(Looper.getMainLooper());
+    private final Runnable tickTask = new Runnable() {
+        @Override
+        public void run() {
+            clock.setText(new SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+                    .format(new Date()));
+            ticker.postDelayed(this, 1000);
+        }
+    };
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        clock = findViewById(R.id.clock);
+        subtitle = findViewById(R.id.subtitle);
+        greeting = findViewById(R.id.greeting);
+        cellBattery = findViewById(R.id.cellBattery);
+        cellNet = findViewById(R.id.cellNet);
+        cellStatus = findViewById(R.id.cellStatus);
+        input = findViewById(R.id.input);
+        chatLog = findViewById(R.id.chatLog);
+        scroll = findViewById(R.id.scroll);
+
+        findViewById(R.id.btnSend).setOnClickListener(v -> send());
+        findViewById(R.id.btnMic).setOnClickListener(v -> mic());
+        findViewById(R.id.cellCfg).setOnClickListener(v ->
+                startActivity(new Intent(this, SettingsActivity.class)));
+
+        handleSetupIntent(getIntent());
+
+        subtitle.setText("LINK ESTABLISHED // " + AssistantEngine.dateLine());
+        greeting.setText(AssistantEngine.greeting());
+        String mode = AiClient.isConfigured(this) ? "CLOUD AI READY" : "LOCAL CORE READY";
+        addBot("SYSTEMS ONLINE. JARVIS " + mode + ". Ask me anything, sir.", false);
+
+        String test = getIntent().getStringExtra("cfg_test_message");
+        if (test != null && !test.isEmpty()) {
+            input.setText(test);
+            send();
+        }
+    }
+
+    /**
+     * Accepts configuration from an explicit shell intent, e.g.
+     * am start -n com.jarvis.hud/.MainActivity -f 0x14000000
+     *   -e cfg_base_url https://… -e cfg_api_key … -e cfg_model …
+     *   -e cfg_test_message "…"
+     */
+    private void handleSetupIntent(Intent i) {
+        if (i == null) {
+            return;
+        }
+        String base = i.getStringExtra("cfg_base_url");
+        if (base != null && !base.isEmpty()) {
+            AiClient.prefs(this).edit()
+                    .putString("base_url", base)
+                    .putString("api_key", str(i.getStringExtra("cfg_api_key")))
+                    .putString("model", str(i.getStringExtra("cfg_model")))
+                    .apply();
+        }
+    }
+
+    private static String str(String s) {
+        return s == null ? "" : s;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        ticker.post(tickTask);
+        refreshStatus();
+    }
+
+    @Override
+    protected void onPause() {
+        ticker.removeCallbacks(tickTask);
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (recognizer != null) {
+            recognizer.destroy();
+            recognizer = null;
+        }
+        super.onDestroy();
+    }
+
+    private void refreshStatus() {
+        int pct = AssistantEngine.batteryPercent(this);
+        boolean charging = AssistantEngine.isCharging(this);
+        cellBattery.setText(pct < 0 ? "PWR --%"
+                : "PWR " + pct + "%" + (charging ? " CHG" : ""));
+        cellNet.setText("NET " + AssistantEngine.networkType(this));
+        cellStatus.setText("SYS ONLINE");
+    }
+
+    // ------------------------------------------------------------- messaging
+
+    private void send() {
+        String text = input.getText().toString().trim();
+        if (text.isEmpty()) {
+            return;
+        }
+        input.setText("");
+        addUser(text);
+        remember("user", text);
+        respondTo(text);
+    }
+
+    /** Routes one message to camera skill, cloud AI, or the local brain. */
+    private void respondTo(String text) {
+        if (isPhotoRequest(text)) {
+            if (Build.VERSION.SDK_INT >= 23
+                    && checkSelfPermission(Manifest.permission.CAMERA)
+                    != PackageManager.PERMISSION_GRANTED) {
+                pendingRetry = text;
+                requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_PERM);
+                return;
+            }
+            launchCamera();
+            return;
+        }
+
+        if (isWeatherRequest(text)) {
+            WeatherClient.fetch(weatherPlace(text), new WeatherClient.Callback() {
+                @Override
+                public void onResult(String line) {
+                    remember("assistant", line);
+                    addBot("Weather report: " + line + ", sir.", true);
+                }
+
+                @Override
+                public void onError(String message) {
+                    addBot(message, true);
+                }
+            });
+            return;
+        }
+
+        if (AiClient.isConfigured(this) && !looksLikeDeviceCommand(text)) {
+            String status = "Live device status: battery "
+                    + AssistantEngine.batteryPercent(this) + "%, network "
+                    + AssistantEngine.networkType(this) + ", local time "
+                    + AssistantEngine.timeLine() + ".";
+            AiClient.ask(this, SYSTEM_PROMPT + " " + status, history, text,
+                    new AiClient.Callback() {
+                        @Override
+                        public void onReply(String r) {
+                            remember("assistant", r);
+                            addBot(r, true);
+                        }
+
+                        @Override
+                        public void onError(String e) {
+                            addBot(e + " Falling back to the local core.", true);
+                            runLocal(text);
+                        }
+                    });
+        } else {
+            runLocal(text);
+        }
+    }
+
+    /** True when the message should hit device skills instead of the cloud. */
+    private boolean looksLikeDeviceCommand(String text) {
+        String q = text.toLowerCase(Locale.ROOT);
+        return q.matches(".*\\balarm\\b.*")
+                || q.matches(".*\\bwake me\\b.*")
+                || q.matches("^(send |text ).*")
+                || q.contains("send a message")
+                || q.contains("torch")
+                || q.contains("flashlight")
+                || q.contains("volume")
+                || q.contains("settings")
+                || q.matches(".*(open|launch|start)\\s+\\w+.*")
+                || q.matches(".*\\d\\s*[+\\-*/x]\\s*\\d.*");
+    }
+
+    private void runLocal(String text) {
+        String r = AssistantEngine.respond(text, getApplicationContext());
+        if (r.startsWith("PERMISSION:")) {
+            handlePermissionMarker(r, text);
+            return;
+        }
+        remember("assistant", r);
+        addBot(r, true);
+        refreshStatus();
+    }
+
+    private void handlePermissionMarker(String marker, String original) {
+        String spec = marker.substring("PERMISSION:".length());
+        int bar = spec.indexOf('|');
+        String perms = bar >= 0 ? spec.substring(0, bar) : spec;
+        pendingRetry = original;
+        if (Build.VERSION.SDK_INT >= 23) {
+            requestPermissions(perms.split(","), REQ_PERM);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+                                           int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_MIC) {
+            if (grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                startListening();
+            } else {
+                toast("Microphone permission is required for voice input.");
+            }
+            return;
+        }
+        if (requestCode == REQ_PERM) {
+            boolean allGranted = grantResults.length > 0;
+            for (int r : grantResults) {
+                if (r != PackageManager.PERMISSION_GRANTED) {
+                    allGranted = false;
+                }
+            }
+            String retry = pendingRetry;
+            pendingRetry = null;
+            if (allGranted && retry != null) {
+                respondTo(retry);
+            } else if (!allGranted) {
+                addBot("I will need that permission to do that, sir.", true);
+            }
+        }
+    }
+
+    private void remember(String role, String text) {
+        history.add(role + "\n" + text);
+        while (history.size() > 30) {
+            history.remove(0);
+        }
+    }
+
+    // ---------------------------------------------------------------- camera
+
+    private boolean isPhotoRequest(String text) {
+        String q = text.toLowerCase(Locale.ROOT);
+        return q.matches(".*(take|snap|capture|photo).*(photo|picture|selfie|shot).*")
+                || q.matches(".*(photo|picture|selfie|camera).*");
+    }
+
+    private boolean isWeatherRequest(String text) {
+        String q = text.toLowerCase(Locale.ROOT);
+        return q.contains("weather") || q.contains("temperature")
+                || q.contains("forecast") || q.contains("how hot");
+    }
+
+    /** Strips question words to leave just the place name (may be empty). */
+    private String weatherPlace(String text) {
+        String q = text.toLowerCase(Locale.ROOT)
+                .replaceAll("\\b(what('s| is)?|whats|how|hot|the|weather|temperature"
+                        + "|forecast|degrees|degree|today|now|please|at|in|for|of"
+                        + "|a|an|is|it|like|outside)\\b", " ")
+                .replaceAll("[^a-z0-9 ]", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        return q.length() > 40 ? "" : q;
+    }
+
+    private void launchCamera() {
+        Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+        if (i.resolveActivity(getPackageManager()) != null) {
+            startActivityForResult(i, REQ_PHOTO);
+        } else {
+            addBot("No camera app is available, sir.", true);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_PHOTO && resultCode == RESULT_OK && data != null) {
+            Bitmap bmp = data.getParcelableExtra("data");
+            if (bmp != null) {
+                savePhoto(bmp);
+            } else {
+                addBot("The camera returned no image, sir.", true);
+            }
+        }
+    }
+
+    private void savePhoto(Bitmap bmp) {
+        String name = "jarvis_" + System.currentTimeMillis() + ".jpg";
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.Images.Media.DISPLAY_NAME, name);
+                v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                v.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/JARVIS");
+                v.put(MediaStore.Images.Media.IS_PENDING, 1);
+                Uri uri = getContentResolver().insert(
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) {
+                    addBot("I could not save the image, sir.", true);
+                    return;
+                }
+                OutputStream os = getContentResolver().openOutputStream(uri);
+                bmp.compress(Bitmap.CompressFormat.JPEG, 85, os);
+                os.close();
+                v.clear();
+                v.put(MediaStore.Images.Media.IS_PENDING, 0);
+                getContentResolver().update(uri, v, null, null);
+            } else {
+                File dir = new File(getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES),
+                        "JARVIS");
+                //noinspection ResultOfMethodCallIgnored
+                dir.mkdirs();
+                FileOutputStream os = new FileOutputStream(new File(dir, name));
+                bmp.compress(Bitmap.CompressFormat.JPEG, 85, os);
+                os.close();
+            }
+            addBot("Image captured and saved to Pictures/JARVIS, sir.", true);
+        } catch (Exception e) {
+            addBot("I could not save the image, sir.", true);
+        }
+    }
+
+    // ----------------------------------------------------------------- chat
+
+    private void addUser(String text) {
+        TextView v = new TextView(this);
+        v.setText(text);
+        v.setTextColor(0xFF00E5FF);
+        v.setTextSize(13);
+        v.setTypeface(Typeface.MONOSPACE);
+        v.setBackground(getDrawable(R.drawable.bg_bubble_user));
+        int pad = dp(10);
+        v.setPadding(pad, dp(6), pad, dp(6));
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.END;
+        lp.topMargin = dp(6);
+        lp.rightMargin = dp(40);
+        chatLog.addView(v, lp);
+        scrollToBottom();
+    }
+
+    private void addBot(String text, boolean delay) {
+        TextView v = new TextView(this);
+        v.setText("> " + text);
+        v.setTextColor(0xFFB9E9F5);
+        v.setTextSize(13);
+        v.setTypeface(Typeface.MONOSPACE);
+        v.setBackground(getDrawable(R.drawable.bg_bubble_bot));
+        int pad = dp(10);
+        v.setPadding(pad, dp(6), pad, dp(6));
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.START;
+        lp.topMargin = dp(6);
+        lp.leftMargin = dp(40);
+        chatLog.addView(v, lp);
+        scrollToBottom();
+    }
+
+    private void scrollToBottom() {
+        scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    private int dp(float v) {
+        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    // ---------------------------------------------------------------- voice
+
+    private void mic() {
+        if (listening && recognizer != null) {
+            recognizer.cancel();
+            listening = false;
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+            return;
+        }
+        startListening();
+    }
+
+    private void startListening() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            toast("Voice recognition is not available on this device.");
+            return;
+        }
+        if (recognizer == null) {
+            recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+            recognizer.setRecognitionListener(new RecognitionListener() {
+                @Override
+                public void onReadyForSpeech(Bundle params) {
+                }
+
+                @Override
+                public void onBeginningOfSpeech() {
+                }
+
+                @Override
+                public void onRmsChanged(float rmsdB) {
+                }
+
+                @Override
+                public void onBufferReceived(byte[] buffer) {
+                }
+
+                @Override
+                public void onEndOfSpeech() {
+                    listening = false;
+                }
+
+                @Override
+                public void onError(int error) {
+                    listening = false;
+                    if (error == SpeechRecognizer.ERROR_NO_MATCH) {
+                        toast("I did not catch that, sir.");
+                    } else if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                        toast("Microphone permission is required.");
+                    }
+                }
+
+                @Override
+                public void onResults(Bundle results) {
+                    listening = false;
+                    ArrayList<String> hits =
+                            results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (hits != null && !hits.isEmpty()) {
+                        input.setText(hits.get(0));
+                        send();
+                    }
+                }
+
+                @Override
+                public void onPartialResults(Bundle partialResults) {
+                }
+
+                @Override
+                public void onEvent(int eventType, Bundle params) {
+                }
+            });
+        }
+        android.content.Intent i = new android.content.Intent(
+                RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Listening...");
+        listening = true;
+        recognizer.startListening(i);
+        toast("Listening...");
+    }
+
+    private void toast(String msg) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+    }
+}

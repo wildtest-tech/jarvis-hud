@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">JARVIS HUD</string>
+    <string name="app_title">J.A.R.V.I.S.</string>
+    <string name="clock_placeholder">--:--:--</string>
+    <string name="subtitle_placeholder">SYSTEM BOOT // INITIALISING</string>
+    <string name="greeting_placeholder">Standing by, sir.</string>
+    <string name="hint_input">Ask JARVIS...</string>
+    <string name="send">SEND</string>
+    <string name="mic">MIC</string>
+    <string name="cell_battery">PWR --%</string>
+    <string name="cell_net">NET --</string>
+    <string name="cell_sys">SYS --</string>
+</resources>

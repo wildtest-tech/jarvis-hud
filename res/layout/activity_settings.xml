@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="JARVIS CONFIG"
+            android:textColor="@color/cyan"
+            android:textSize="17sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.2"
+            android:typeface="monospace" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="CLOUD AI  (OpenAI-compatible)"
+            android:textColor="@color/cyan_dim"
+            android:textSize="12sp"
+            android:letterSpacing="0.1"
+            android:typeface="monospace" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Base URL"
+            android:textColor="@color/text_dim"
+            android:textSize="11sp"
+            android:typeface="monospace" />
+
+        <EditText
+            android:id="@+id/editUrl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:background="@drawable/bg_input"
+            android:hint="https://api.openai.com/v1"
+            android:inputType="textUri"
+            android:singleLine="true"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:textColor="@color/text_dim"
+            android:textColorHint="@color/cyan_faint"
+            android:textSize="13sp"
+            android:typeface="monospace" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="API key"
+            android:textColor="@color/text_dim"
+            android:textSize="11sp"
+            android:typeface="monospace" />
+
+        <EditText
+            android:id="@+id/editKey"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:background="@drawable/bg_input"
+            android:hint="sk-... (leave empty for offline brain)"
+            android:inputType="textPassword"
+            android:singleLine="true"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:textColor="@color/text_dim"
+            android:textColorHint="@color/cyan_faint"
+            android:textSize="13sp"
+            android:typeface="monospace" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Model"
+            android:textColor="@color/text_dim"
+            android:textSize="11sp"
+            android:typeface="monospace" />
+
+        <EditText
+            android:id="@+id/editModel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:background="@drawable/bg_input"
+            android:hint="gpt-4o-mini"
+            android:inputType="text"
+            android:singleLine="true"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:textColor="@color/text_dim"
+            android:textColorHint="@color/cyan_faint"
+            android:textSize="13sp"
+            android:typeface="monospace" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Works with any OpenAI-compatible service (OpenAI, OpenRouter, Groq, LM Studio, Ollama...). With no key, JARVIS runs on the offline local brain."
+            android:textColor="@color/cyan_faint"
+            android:textSize="10sp"
+            android:typeface="monospace" />
+
+        <TextView
+            android:id="@+id/btnFree"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/btn_hud"
+            android:gravity="center"
+            android:text="USE FREE CLOUD (no key needed)"
+            android:textColor="@color/cyan"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:typeface="monospace" />
+
+        <Switch
+            android:id="@+id/switchBubble"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="Floating reactor bubble"
+            android:textColor="@color/text_dim"
+            android:textSize="13sp"
+            android:typeface="monospace" />
+
+        <TextView
+            android:id="@+id/btnSave"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="18dp"
+            android:background="@drawable/btn_hud"
+            android:gravity="center"
+            android:text="SAVE"
+            android:textColor="@color/cyan"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:typeface="monospace" />
+    </LinearLayout>
+</ScrollView>
