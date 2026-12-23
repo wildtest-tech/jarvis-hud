@@ -101,6 +101,14 @@ public class SettingsActivity extends Activity {
             speaker.speak("Good evening, sir. All systems are online.");
         });
 
+        // One-tap persona presets: pitch/speed combinations to audition.
+        findViewById(R.id.btnPresetCalm).setOnClickListener(
+                v -> applyPreset(0.8f, 0.9f));
+        findViewById(R.id.btnPresetCrisp).setOnClickListener(
+                v -> applyPreset(1.0f, 1.05f));
+        findViewById(R.id.btnPresetDeep).setOnClickListener(
+                v -> applyPreset(0.6f, 0.85f));
+
         save.setOnClickListener(v -> save());
 
         findViewById(R.id.btnFree).setOnClickListener(v -> {
@@ -230,6 +238,17 @@ public class SettingsActivity extends Activity {
         if (index >= 0) {
             spinnerVoice.setSelection(index);
         }
+    }
+
+    /** Moves the sliders to a preset and auditions it immediately. */
+    private void applyPreset(float pitch, float rate) {
+        seekPitch.setProgress(Math.round((pitch - 0.4f) * 10));
+        seekRate.setProgress(Math.round((rate - 0.5f) * 20));
+        updateLabels();
+        persistVoiceSettings();
+        TtsSpeaker speaker = TtsSpeaker.get(this);
+        speaker.applyPrefs();
+        speaker.speak("Good evening, sir. All systems are online.");
     }
 
     private void updateLabels() {
