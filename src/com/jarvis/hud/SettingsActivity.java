@@ -18,6 +18,7 @@ public class SettingsActivity extends Activity {
     private EditText editModel;
     private Switch switchBubble;
     private Switch switchWake;
+    private Switch switchVoice;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -29,6 +30,7 @@ public class SettingsActivity extends Activity {
         editModel = findViewById(R.id.editModel);
         switchBubble = findViewById(R.id.switchBubble);
         switchWake = findViewById(R.id.switchWake);
+        switchVoice = findViewById(R.id.switchVoice);
         TextView save = findViewById(R.id.btnSave);
 
         editUrl.setText(AiClient.prefs(this).getString("base_url", "https://api.openai.com/v1"));
@@ -36,6 +38,7 @@ public class SettingsActivity extends Activity {
         editModel.setText(AiClient.prefs(this).getString("model", "gpt-4o-mini"));
         switchBubble.setChecked(OverlayServiceRunning());
         switchWake.setChecked(AiClient.prefs(this).getBoolean("wake_enabled", true));
+        switchVoice.setChecked(AiClient.prefs(this).getBoolean("voice_replies", true));
 
         save.setOnClickListener(v -> save());
 
@@ -135,6 +138,7 @@ public class SettingsActivity extends Activity {
                 .putString("model", editModel.getText().toString().trim())
                 .putBoolean("bubble_on", switchBubble.isChecked())
                 .putBoolean("wake_enabled", switchWake.isChecked())
+                .putBoolean("voice_replies", switchVoice.isChecked())
                 .apply();
         Toast.makeText(this, "Configuration saved, sir.", Toast.LENGTH_SHORT).show();
         finish();

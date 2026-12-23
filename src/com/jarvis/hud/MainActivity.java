@@ -229,6 +229,7 @@ public class MainActivity extends Activity {
             recognizer.destroy();
             recognizer = null;
         }
+        TtsSpeaker.shutdown();
         super.onDestroy();
     }
 
@@ -635,6 +636,13 @@ public class MainActivity extends Activity {
         lp.leftMargin = dp(40);
         chatLog.addView(v, lp);
         scrollToBottom();
+
+        if (delay && AiClient.prefs(this).getBoolean("voice_replies", true)) {
+            // Slight delay so the bubble lands before the voice starts.
+            final String utterance = text;
+            v.postDelayed(() -> TtsSpeaker.get(MainActivity.this)
+                    .speak(utterance), 250);
+        }
     }
 
     private void scrollToBottom() {

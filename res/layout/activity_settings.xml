@@ -153,6 +153,16 @@
             android:textSize="13sp"
             android:typeface="monospace" />
 
+        <Switch
+            android:id="@+id/switchVoice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Speak replies out loud (text-to-speech)"
+            android:textColor="@color/text_dim"
+            android:textSize="13sp"
+            android:typeface="monospace" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
