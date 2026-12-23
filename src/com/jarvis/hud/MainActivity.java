@@ -55,12 +55,12 @@ public class MainActivity extends Activity {
                     + "status, set alarms, send texts, toggle the flashlight and open apps "
                     + "and settings on the device.";
 
-    private TextView clock;
     private TextView subtitle;
     private TextView greeting;
-    private TextView cellBattery;
-    private TextView cellNet;
     private TextView cellStatus;
+    private TextView weatherTemp;
+    private TextView weatherMain;
+    private TextView weatherDetail;
     private EditText input;
     private LinearLayout chatLog;
     private ScrollView scroll;
@@ -77,8 +77,10 @@ public class MainActivity extends Activity {
     private final Runnable tickTask = new Runnable() {
         @Override
         public void run() {
-            clock.setText(new SimpleDateFormat("HH:mm:ss", Locale.getDefault())
-                    .format(new Date()));
+            subtitle.setText("LINK ESTABLISHED // "
+                    + new SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+                    .format(new Date())
+                    + " · " + AssistantEngine.dateLine());
             ticker.postDelayed(this, 1000);
         }
     };
@@ -88,20 +90,47 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        clock = findViewById(R.id.clock);
         subtitle = findViewById(R.id.subtitle);
         greeting = findViewById(R.id.greeting);
-        cellBattery = findViewById(R.id.cellBattery);
-        cellNet = findViewById(R.id.cellNet);
         cellStatus = findViewById(R.id.cellStatus);
+        weatherTemp = findViewById(R.id.weatherTemp);
+        weatherMain = findViewById(R.id.weatherMain);
+        weatherDetail = findViewById(R.id.weatherDetail);
         input = findViewById(R.id.input);
         chatLog = findViewById(R.id.chatLog);
         scroll = findViewById(R.id.scroll);
 
         findViewById(R.id.btnSend).setOnClickListener(v -> send());
         findViewById(R.id.btnMic).setOnClickListener(v -> mic());
-        findViewById(R.id.cellCfg).setOnClickListener(v ->
+        findViewById(R.id.btnGear).setOnClickListener(v ->
                 startActivity(new Intent(this, SettingsActivity.class)));
+        findViewById(R.id.navSettings).setOnClickListener(v ->
+                startActivity(new Intent(this, SettingsActivity.class)));
+        findViewById(R.id.btnChat).setOnClickListener(v -> scrollToBottom());
+        findViewById(R.id.navChat).setOnClickListener(v -> input.requestFocus());
+        findViewById(R.id.navHome).setOnClickListener(v -> {
+            scroll.post(() -> scroll.fullScroll(View.FOCUS_UP));
+            input.clearFocus();
+        });
+        findViewById(R.id.navUpdates).setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
+                        "https://github.com/wildtest-tech/jarvis-hud/releases")));
+            } catch (Exception ignored) {
+                // No browser.
+            }
+        });
+        findViewById(R.id.quickScreen).setOnClickListener(v -> {
+            String screen = ScreenAgentService.readScreen();
+            addBot(screen == null ? "The screen agent is not enabled, sir."
+                    : "On screen: " + screen, true);
+        });
+        findViewById(R.id.quickNotes).setOnClickListener(v -> {
+            String reply = AssistantEngine.respond("open notes", this);
+            addBot(reply, true);
+        });
+        findViewById(R.id.quickVoice).setOnClickListener(v -> mic());
+        findViewById(R.id.weatherCard).setOnClickListener(v -> refreshWeatherCard());
 
         handleSetupIntent(getIntent());
 
@@ -111,6 +140,7 @@ public class MainActivity extends Activity {
         addBot("SYSTEMS ONLINE. JARVIS " + mode + ". Ask me anything, sir.", false);
         HudSounds.play(this, HudSounds.BOOT);
         startBackgroundServices();
+        refreshWeatherCard();
 
         handleLaunchExtras(getIntent());
 
@@ -266,12 +296,38 @@ public class MainActivity extends Activity {
     }
 
     private void refreshStatus() {
-        int pct = AssistantEngine.batteryPercent(this);
-        boolean charging = AssistantEngine.isCharging(this);
-        cellBattery.setText(pct < 0 ? "PWR --%"
-                : "PWR " + pct + "%" + (charging ? " CHG" : ""));
-        cellNet.setText("NET " + AssistantEngine.networkType(this));
         cellStatus.setText(ScreenAgentService.isRunning() ? "SYS AGENT" : "SYS ONLINE");
+    }
+
+    /** Fills the weather card from wttr.in (falls back to the one-liner). */
+    private void refreshWeatherCard() {
+        weatherMain.setText("Scanning atmosphere…");
+        weatherDetail.setText("");
+        WeatherClient.fetchCard("", new WeatherClient.Callback() {
+            @Override
+            public void onResult(String line) {
+                String[] parts = line.split("\\|");
+                if (parts.length >= 5) {
+                    weatherTemp.setText(deg(parts[2]));
+                    weatherMain.setText(parts[1] + " • " + parts[0]);
+                    weatherDetail.setText("Feels " + deg(parts[3])
+                            + " • " + parts[4].replace("%", " percent humidity"));
+                } else {
+                    weatherMain.setText(line);
+                    weatherDetail.setText("Tap the card to refresh, sir.");
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                weatherMain.setText(message);
+                weatherDetail.setText("Tap to retry.");
+            }
+        });
+    }
+
+    private String deg(String s) {
+        return s.replace("+", "").replace("°C", "°").trim();
     }
 
     // ------------------------------------------------------------- messaging

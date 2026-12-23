@@ -4,8 +4,9 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@color/bg"
-    android:padding="14dp">
+    android:padding="12dp">
 
+    <!-- Header: chat icon, wordmark, settings -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -13,55 +14,142 @@
         android:gravity="center_vertical">
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/app_title"
-            android:textColor="@color/cyan"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.2"
-            android:typeface="monospace" />
+            android:id="@+id/btnChat"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="@drawable/bg_pill"
+            android:gravity="center"
+            android:text="💬"
+            android:textSize="17sp" />
 
         <TextView
-            android:id="@+id/clock"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:gravity="end"
-            android:text="@string/clock_placeholder"
-            android:textColor="@color/cyan_dim"
-            android:textSize="15sp"
+            android:gravity="center"
+            android:text="@string/app_title"
+            android:textColor="@color/cyan"
+            android:textSize="19sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.25"
             android:typeface="monospace" />
+
+        <TextView
+            android:id="@+id/btnGear"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="@drawable/bg_pill"
+            android:gravity="center"
+            android:text="⚙"
+            android:textColor="@color/white"
+            android:textSize="18sp" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/subtitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
+        android:layout_marginTop="3dp"
+        android:gravity="center"
         android:text="@string/subtitle_placeholder"
         android:textColor="@color/cyan_faint"
-        android:textSize="10sp"
+        android:textSize="9sp"
         android:letterSpacing="0.1"
         android:typeface="monospace" />
-
-    <com.jarvis.hud.ArcReactorView
-        android:id="@+id/reactor"
-        android:layout_width="match_parent"
-        android:layout_height="190dp"
-        android:layout_marginTop="4dp" />
 
     <TextView
         android:id="@+id/greeting"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="5dp"
         android:gravity="center"
         android:text="@string/greeting_placeholder"
-        android:textColor="@color/text_dim"
-        android:textSize="13sp"
-        android:letterSpacing="0.08"
+        android:textColor="@color/white"
+        android:textSize="14sp"
+        android:letterSpacing="0.04" />
+
+    <com.jarvis.hud.ParticleSphereView
+        android:id="@+id/sphere"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="2dp" />
+
+    <TextView
+        android:id="@+id/cellStatus"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:background="@drawable/bg_pill"
+        android:gravity="center"
+        android:minWidth="150dp"
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp"
+        android:paddingTop="9dp"
+        android:paddingBottom="9dp"
+        android:text="@string/cell_sys"
+        android:textColor="@color/cyan"
+        android:textSize="10sp"
+        android:letterSpacing="0.22"
         android:typeface="monospace" />
 
+    <!-- Weather card -->
+    <LinearLayout
+        android:id="@+id/weatherCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/bg_card"
+        android:padding="14dp">
+
+        <TextView
+            android:id="@+id/weatherTemp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="--°"
+            android:textColor="@color/white"
+            android:textSize="30sp"
+            android:textStyle="bold"
+            android:typeface="monospace" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/weatherMain"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Scanning atmosphere…"
+                android:textColor="@color/white"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/weatherDetail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text=""
+                android:textColor="@color/cyan_dim"
+                android:textSize="10sp"
+                android:typeface="monospace" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="☀"
+            android:textColor="@color/accent"
+            android:textSize="22sp" />
+    </LinearLayout>
+
+    <!-- Quick actions -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -69,65 +157,47 @@
         android:orientation="horizontal">
 
         <TextView
-            android:id="@+id/cellBattery"
+            android:id="@+id/quickScreen"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/bg_cell"
+            android:background="@drawable/bg_card"
             android:gravity="center"
-            android:paddingTop="7dp"
-            android:paddingBottom="7dp"
-            android:text="@string/cell_battery"
-            android:textColor="@color/cyan"
-            android:textSize="11sp"
+            android:padding="10dp"
+            android:text="▣\nSCREEN"
+            android:textColor="@color/white"
+            android:textSize="10sp"
+            android:letterSpacing="0.08"
             android:typeface="monospace" />
 
         <TextView
-            android:id="@+id/cellNet"
+            android:id="@+id/quickNotes"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="4dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/bg_cell"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_card"
             android:gravity="center"
-            android:paddingTop="7dp"
-            android:paddingBottom="7dp"
-            android:text="@string/cell_net"
-            android:textColor="@color/cyan"
-            android:textSize="11sp"
+            android:padding="10dp"
+            android:text="◆\nNOTES"
+            android:textColor="@color/white"
+            android:textSize="10sp"
+            android:letterSpacing="0.08"
             android:typeface="monospace" />
 
         <TextView
-            android:id="@+id/cellStatus"
+            android:id="@+id/quickVoice"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="4dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/bg_cell"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_card"
             android:gravity="center"
-            android:paddingTop="7dp"
-            android:paddingBottom="7dp"
-            android:text="@string/cell_sys"
-            android:textColor="@color/cyan"
-            android:textSize="11sp"
-            android:typeface="monospace" />
-
-        <TextView
-            android:id="@+id/cellCfg"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="4dp"
-            android:background="@drawable/bg_cell"
-            android:gravity="center"
-            android:paddingTop="7dp"
-            android:paddingBottom="7dp"
-            android:text="CFG"
-            android:textColor="@color/cyan"
-            android:textSize="11sp"
+            android:padding="10dp"
+            android:text="◉\nVOICE"
+            android:textColor="@color/white"
+            android:textSize="10sp"
+            android:letterSpacing="0.08"
             android:typeface="monospace" />
     </LinearLayout>
 
@@ -135,7 +205,7 @@
         android:id="@+id/scroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_weight="2"
         android:layout_marginTop="8dp"
         android:scrollbars="none"
         android:fadeScrollbars="false">
@@ -150,7 +220,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:orientation="horizontal"
         android:gravity="center_vertical">
 
@@ -164,28 +234,13 @@
             android:inputType="text"
             android:imeOptions="actionSend"
             android:singleLine="true"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="11dp"
-            android:paddingBottom="11dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp"
             android:textColor="@color/text_dim"
             android:textColorHint="@color/cyan_faint"
             android:textSize="13sp"
-            android:typeface="monospace" />
-
-        <TextView
-            android:id="@+id/btnMic"
-            android:layout_width="wrap_content"
-            android:layout_height="46dp"
-            android:layout_marginStart="6dp"
-            android:background="@drawable/btn_hud"
-            android:gravity="center"
-            android:paddingStart="13dp"
-            android:paddingEnd="13dp"
-            android:text="@string/mic"
-            android:textColor="@color/cyan"
-            android:textSize="12sp"
-            android:textStyle="bold"
             android:typeface="monospace" />
 
         <TextView
@@ -195,12 +250,76 @@
             android:layout_marginStart="6dp"
             android:background="@drawable/btn_hud"
             android:gravity="center"
-            android:paddingStart="13dp"
-            android:paddingEnd="13dp"
+            android:paddingStart="15dp"
+            android:paddingEnd="15dp"
             android:text="@string/send"
             android:textColor="@color/cyan"
             android:textSize="12sp"
             android:textStyle="bold"
+            android:typeface="monospace" />
+    </LinearLayout>
+
+    <!-- Bottom navigation with the mic FAB -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/bg_nav"
+        android:padding="6dp">
+
+        <TextView
+            android:id="@+id/navHome"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="⌂\nHOME"
+            android:textColor="@color/text_dim"
+            android:textSize="9sp"
+            android:typeface="monospace" />
+
+        <TextView
+            android:id="@+id/navChat"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="✉\nCHAT"
+            android:textColor="@color/text_dim"
+            android:textSize="9sp"
+            android:typeface="monospace" />
+
+        <TextView
+            android:id="@+id/btnMic"
+            android:layout_width="54dp"
+            android:layout_height="54dp"
+            android:background="@drawable/bg_fab"
+            android:gravity="center"
+            android:text="🎤"
+            android:textSize="22sp" />
+
+        <TextView
+            android:id="@+id/navSettings"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="⚙\nSET"
+            android:textColor="@color/text_dim"
+            android:textSize="9sp"
+            android:typeface="monospace" />
+
+        <TextView
+            android:id="@+id/navUpdates"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="↻\nNEWS"
+            android:textColor="@color/text_dim"
+            android:textSize="9sp"
             android:typeface="monospace" />
     </LinearLayout>
 </LinearLayout>

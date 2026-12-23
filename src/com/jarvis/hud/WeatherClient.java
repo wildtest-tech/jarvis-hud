@@ -53,7 +53,57 @@ public final class WeatherClient {
         }, "jarvis-weather").start();
     }
 
+    /** Card fields, pipe separated: place|condition|temp|feels|humidity. */
+    public static void fetchCard(String place, Callback cb) {
+        final String p = place == null ? "" : place.trim();
+        new Thread(() -> {
+            String out = tryWttrFormat(p);
+            if (out == null && !p.isEmpty()) {
+                out = tryWttrFormat("");
+            }
+            if (out != null) {
+                onResult(cb, out);
+            } else {
+                // Last resort: the plain one-liner still fills the card.
+                fetch(p, cb);
+            }
+        }, "jarvis-weather-card").start();
+    }
+
     // ------------------------------------------------------------- providers
+
+    private static String tryWttrFormat(String place) {
+        try {
+            String encoded = place.isEmpty() ? ""
+                    : URLEncoder.encode(place, "UTF-8").replace("+", "%20");
+            HttpURLConnection conn = open(
+                    "https://wttr.in/" + encoded + "?format=%l|%C|%t|%f|%h");
+            String body = read(conn);
+            conn.disconnect();
+            if (body == null) {
+                return null;
+            }
+            String out = body.trim();
+            if (out.isEmpty() || out.startsWith("<") || out.startsWith("Unknown")
+                    || out.startsWith("Sorry") || out.contains("3 requests")) {
+                return null;
+            }
+            String[] parts = out.split("\\|");
+            if (parts.length < 5) {
+                return null;
+            }
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 5; i++) {
+                if (i > 0) {
+                    sb.append('|');
+                }
+                sb.append(clean(parts[i]));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
 
     private static String tryWttr(String place) {
         try {

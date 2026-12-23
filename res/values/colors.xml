@@ -8,4 +8,12 @@
     <color name="cell_bg">#071620</color>
     <color name="line">#0E4B5C</color>
     <color name="status_bar">#02050A</color>
+
+    <color name="accent">#5B7CFF</color>
+    <color name="card">#0A1022</color>
+    <color name="card_stroke">#1B2A4A</color>
+    <color name="pill">#0D1730</color>
+    <color name="pill_stroke">#24365E</color>
+    <color name="nav_bg">#070B16</color>
+    <color name="white">#FFFFFF</color>
 </resources>

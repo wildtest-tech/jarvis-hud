@@ -572,17 +572,25 @@ public final class AssistantEngine {
     // ------------------------------------------------------- notes & typing
 
     private static String writeNote(String raw, Context ctx) {
+        PackageManager pm = ctx.getPackageManager();
+        String[] candidates = {"com.vivo.notes", "com.google.android.keep",
+                "com.daybook.diary", "com.android.notes"};
         String text = noteText(raw);
         if (text.isEmpty()) {
+            for (String p : candidates) {
+                Intent launch = pm.getLaunchIntentForPackage(p);
+                if (launch != null) {
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    ctx.startActivity(launch);
+                    return "Notes open, sir.";
+                }
+            }
             return "What should I write in the note, sir? "
                     + "Try: make a note saying call the plumber";
         }
         Intent send = new Intent(Intent.ACTION_SEND)
                 .setType("text/plain")
                 .putExtra(Intent.EXTRA_TEXT, text);
-        PackageManager pm = ctx.getPackageManager();
-        String[] candidates = {"com.vivo.notes", "com.google.android.keep",
-                "com.daybook.diary", "com.android.notes"};
         ResolveInfo ri = null;
         String pkg = null;
         for (String p : candidates) {
