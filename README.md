@@ -34,6 +34,12 @@ assets or code were copied from any existing app.
 - `what is the weather in kuala lumpur` — live conditions via wttr.in
 - Microphone button for voice input (Android speech recognition)
 
+**Screen-control agent** (accessibility service)
+- `what's on my screen` — reads the visible UI as plain text
+- `tap Settings` — clicks a visible element by name; `tap 500 1200` taps coordinates
+- `scroll down` / `scroll up` / `swipe left` — gestures
+- `go back` / `go home` / `recents` — global navigation
+
 **Extras**
 - Floating, draggable reactor bubble overlay (tap to reopen the HUD)
 - Config screen (CFG cell) for API base URL, key and model
@@ -75,6 +81,7 @@ a keystore inside it would change on every build and break updates.
 | `SET_ALARM` | "set alarm for …" |
 | `CAMERA` | "take photo" |
 | `FOREGROUND_SERVICE` | keeps the overlay bubble alive |
+| `BIND_ACCESSIBILITY_SERVICE` | screen-control agent — **you** enable it in Settings → Accessibility (or via `adb`/Shizuku `settings put secure enabled_accessibility_services`) |
 | `VIBRATE` | feedback |
 
 ## Configuration

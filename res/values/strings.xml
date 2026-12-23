@@ -11,4 +11,5 @@
     <string name="cell_battery">PWR --%</string>
     <string name="cell_net">NET --</string>
     <string name="cell_sys">SYS --</string>
+    <string name="screen_agent_desc">Lets JARVIS read the current screen and perform taps and swipes on your behalf, only when you ask it to.</string>
 </resources>

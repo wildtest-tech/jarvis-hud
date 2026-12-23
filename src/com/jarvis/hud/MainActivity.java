@@ -1,6 +1,7 @@
 package com.jarvis.hud;
 
 import android.Manifest;
+import android.accessibilityservice.AccessibilityService;
 import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -32,6 +33,8 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
 
@@ -158,7 +161,7 @@ public class MainActivity extends Activity {
         cellBattery.setText(pct < 0 ? "PWR --%"
                 : "PWR " + pct + "%" + (charging ? " CHG" : ""));
         cellNet.setText("NET " + AssistantEngine.networkType(this));
-        cellStatus.setText("SYS ONLINE");
+        cellStatus.setText(ScreenAgentService.isRunning() ? "SYS AGENT" : "SYS ONLINE");
     }
 
     // ------------------------------------------------------------- messaging
@@ -201,6 +204,10 @@ public class MainActivity extends Activity {
                     addBot(message, true);
                 }
             });
+            return;
+        }
+
+        if (handleScreenCommand(text)) {
             return;
         }
 
@@ -325,6 +332,89 @@ public class MainActivity extends Activity {
                 .replaceAll("\\s+", " ")
                 .trim();
         return q.length() > 40 ? "" : q;
+    }
+
+    // -------------------------------------------------------- screen agent
+
+    /** Handles "read screen", "tap X", "scroll down", "go back", ... */
+    private boolean handleScreenCommand(String text) {
+        String q = text.toLowerCase(Locale.ROOT).trim();
+        boolean looksScreen = q.matches(".*\\b(screen|scroll|swipe)\\b.*")
+                || q.matches("^(tap|press|click|touch)\\s+\\S+.*")
+                || q.matches("^(go\\s+)?(back|home|recents)$")
+                || q.contains("what do you see");
+        if (!looksScreen) {
+            return false;
+        }
+        if (!ScreenAgentService.isRunning()) {
+            addBot("The screen agent is not enabled yet, sir. Turn it on in "
+                    + "Settings -> Accessibility -> JARVIS HUD.", true);
+            return true;
+        }
+
+        // Read the screen
+        if (q.contains("what do you see")
+                || q.matches(".*\\b(read|describe)\\b.*\\bscreen\\b.*")
+                || q.matches(".*what.*\\bscreen\\b.*")) {
+            String out = "Screen (" + ScreenAgentService.lastPackage() + "):\n"
+                    + ScreenAgentService.readScreen();
+            remember("assistant", out);
+            addBot(out, true);
+            return true;
+        }
+
+        // Tap an element / coordinates / back / home
+        Matcher t = Pattern.compile("^(?:tap|press|click|touch)\\s+(.+)$").matcher(q);
+        if (t.find()) {
+            String arg = t.group(1).trim();
+            if (arg.equals("back")) {
+                return globalAction(AccessibilityService.GLOBAL_ACTION_BACK, "Back");
+            }
+            if (arg.equals("home")) {
+                return globalAction(AccessibilityService.GLOBAL_ACTION_HOME, "Home");
+            }
+            Matcher c = Pattern.compile("^(\\d{1,4})\\s*[, ]\\s*(\\d{1,4})$").matcher(arg);
+            if (c.find()) {
+                int x = Integer.parseInt(c.group(1));
+                int y = Integer.parseInt(c.group(2));
+                boolean ok = ScreenAgentService.tap(x, y);
+                addBot(ok ? "Tapped at " + x + ", " + y + ", sir."
+                        : "I could not tap there, sir.", true);
+                return true;
+            }
+            boolean ok = ScreenAgentService.tapLabel(arg);
+            addBot(ok ? "Tapped \"" + arg + "\", sir."
+                    : "I could not find \"" + arg + "\" on the screen, sir.", true);
+            return true;
+        }
+
+        // Scroll / swipe
+        if (q.contains("scroll") || q.contains("swipe")) {
+            int dir = q.contains("up") ? 1
+                    : q.contains("left") ? 2
+                    : q.contains("right") ? 3 : 0;
+            boolean ok = ScreenAgentService.swipe(dir);
+            addBot(ok ? "Scrolled, sir." : "I could not swipe, sir.", true);
+            return true;
+        }
+
+        // Back / home / recents
+        Matcher g = Pattern.compile("^(?:go\\s+)?(back|home|recents)$").matcher(q);
+        if (g.find()) {
+            String what = g.group(1);
+            int action = what.equals("home") ? AccessibilityService.GLOBAL_ACTION_HOME
+                    : what.equals("recents") ? AccessibilityService.GLOBAL_ACTION_RECENTS
+                    : AccessibilityService.GLOBAL_ACTION_BACK;
+            return globalAction(action, what.substring(0, 1).toUpperCase()
+                    + what.substring(1));
+        }
+        return false;
+    }
+
+    private boolean globalAction(int action, String label) {
+        boolean ok = ScreenAgentService.globalAction(action);
+        addBot(ok ? label + ", sir." : "I could not do that, sir.", true);
+        return true;
     }
 
     private void launchCamera() {
