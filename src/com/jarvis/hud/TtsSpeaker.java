@@ -119,18 +119,25 @@ public final class TtsSpeaker {
         if (status != TextToSpeech.SUCCESS) {
             return;
         }
-        int result = tts.setLanguage(Locale.getDefault());
+        // JARVIS speaks with a British accent; fall back gracefully
+        // when the engine has no en-GB voice data installed.
+        int result = tts.setLanguage(Locale.UK);
         if (result == TextToSpeech.LANG_MISSING_DATA
                 || result == TextToSpeech.LANG_NOT_SUPPORTED) {
             result = tts.setLanguage(Locale.US);
         }
         if (result == TextToSpeech.LANG_MISSING_DATA
                 || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            result = tts.setLanguage(Locale.getDefault());
+        }
+        if (result == TextToSpeech.LANG_MISSING_DATA
+                || result == TextToSpeech.LANG_NOT_SUPPORTED) {
             return;
         }
         try {
-            tts.setPitch(0.95f);
-            tts.setSpeechRate(1.05f);
+            // Deeper and unhurried: the calm, butler-like JARVIS tone.
+            tts.setPitch(0.8f);
+            tts.setSpeechRate(0.95f);
         } catch (Exception ignored) {
             // Engine quirks; defaults are fine.
         }
