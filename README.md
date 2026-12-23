@@ -34,6 +34,22 @@ assets or code were copied from any existing app.
 - `what is the weather in kuala lumpur` — live conditions via wttr.in
 - Microphone button for voice input (Android speech recognition)
 
+**Notifications** (screenshot below)
+
+![notification reader](docs/notifications.png)
+
+- `read notifications` / `what did I miss` — latest alerts with ages
+- `read all notifications` — up to 20
+- `clear notifications` — dismisses them all
+- Needs notification access (one-tap button in CFG)
+
+**Always-on voice wake word**
+- A background listener keeps the mic ready: say **"Jarvis, ..."** and
+  the HUD opens and runs the command (or opens the mic if you said
+  only "Jarvis")
+- Toggle in CFG; pauses automatically while the in-app mic is active
+- Shows a minimal ongoing notification while listening
+
 **Screen-control agent** (accessibility service)
 - `what's on my screen` — reads the visible UI as plain text
 - `tap Settings` — clicks a visible element by name; `tap 500 1200` taps coordinates
@@ -74,7 +90,8 @@ a keystore inside it would change on every build and break updates.
 
 | Permission | Why |
 |---|---|
-| `RECORD_AUDIO` | voice input |
+| `RECORD_AUDIO` | voice input **and** the always-on wake word |
+| `BIND_NOTIFICATION_LISTENER_SERVICE` | notification reader — **you** enable it via the CFG button (or `cmd notification allow_listener`) |
 | `INTERNET`, `ACCESS_NETWORK_STATE` | cloud AI, weather, status |
 | `SYSTEM_ALERT_WINDOW` | floating bubble |
 | `SEND_SMS`, `READ_CONTACTS` | "send sms to …" skill (asked on first use) |

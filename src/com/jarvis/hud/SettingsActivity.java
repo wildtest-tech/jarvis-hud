@@ -17,6 +17,7 @@ public class SettingsActivity extends Activity {
     private EditText editKey;
     private EditText editModel;
     private Switch switchBubble;
+    private Switch switchWake;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -27,12 +28,14 @@ public class SettingsActivity extends Activity {
         editKey = findViewById(R.id.editKey);
         editModel = findViewById(R.id.editModel);
         switchBubble = findViewById(R.id.switchBubble);
+        switchWake = findViewById(R.id.switchWake);
         TextView save = findViewById(R.id.btnSave);
 
         editUrl.setText(AiClient.prefs(this).getString("base_url", "https://api.openai.com/v1"));
         editKey.setText(AiClient.prefs(this).getString("api_key", ""));
         editModel.setText(AiClient.prefs(this).getString("model", "gpt-4o-mini"));
         switchBubble.setChecked(OverlayServiceRunning());
+        switchWake.setChecked(AiClient.prefs(this).getBoolean("wake_enabled", true));
 
         save.setOnClickListener(v -> save());
 
@@ -72,6 +75,52 @@ public class SettingsActivity extends Activity {
                 Toast.makeText(this, "Bubble hidden, sir.", Toast.LENGTH_SHORT).show();
             }
         });
+        switchWake.setOnCheckedChangeListener((btn, checked) -> {
+            AiClient.prefs(this).edit().putBoolean("wake_enabled", checked).apply();
+            if (checked) {
+                if (Build.VERSION.SDK_INT >= 23
+                        && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 77);
+                    return;
+                }
+                VoiceWakeService.resume();
+                startService(new Intent(this, VoiceWakeService.class));
+                Toast.makeText(this, "Listening for \"Hey JARVIS\", sir.",
+                        Toast.LENGTH_SHORT).show();
+            } else {
+                VoiceWakeService.pause();
+                stopService(new Intent(this, VoiceWakeService.class));
+                Toast.makeText(this, "Wake word off, sir.", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        findViewById(R.id.btnNotifAccess).setOnClickListener(v -> {
+            if (NotificationReaderService.isRunning()) {
+                Toast.makeText(this, "Notification access already granted, sir.",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+            try {
+                startActivity(new Intent(
+                        "android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));
+            } catch (Exception e) {
+                startActivity(new Intent(Settings.ACTION_SETTINGS));
+            }
+        });
+
+        findViewById(R.id.btnA11yAccess).setOnClickListener(v -> {
+            if (ScreenAgentService.isRunning()) {
+                Toast.makeText(this, "Screen agent already active, sir.",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+            try {
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            } catch (Exception e) {
+                startActivity(new Intent(Settings.ACTION_SETTINGS));
+            }
+        });
     }
 
     private boolean OverlayServiceRunning() {
@@ -85,6 +134,7 @@ public class SettingsActivity extends Activity {
                 .putString("api_key", editKey.getText().toString().trim())
                 .putString("model", editModel.getText().toString().trim())
                 .putBoolean("bubble_on", switchBubble.isChecked())
+                .putBoolean("wake_enabled", switchWake.isChecked())
                 .apply();
         Toast.makeText(this, "Configuration saved, sir.", Toast.LENGTH_SHORT).show();
         finish();

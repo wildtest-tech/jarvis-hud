@@ -63,6 +63,8 @@ public class MainActivity extends Activity {
     private boolean listening = false;
 
     private String pendingRetry;
+    /** Set by a wake-word intent: opens the mic as soon as we resume. */
+    private boolean pendingVoice;
     private final List<String> history = new ArrayList<>();
 
     private final Handler ticker = new Handler(Looper.getMainLooper());
@@ -101,12 +103,35 @@ public class MainActivity extends Activity {
         greeting.setText(AssistantEngine.greeting());
         String mode = AiClient.isConfigured(this) ? "CLOUD AI READY" : "LOCAL CORE READY";
         addBot("SYSTEMS ONLINE. JARVIS " + mode + ". Ask me anything, sir.", false);
+        startBackgroundServices();
 
         String test = getIntent().getStringExtra("cfg_test_message");
         if (test != null && !test.isEmpty()) {
             input.setText(test);
             send();
         }
+    }
+
+    /** Starts the wake-word loop and notification reader when enabled. */
+    private void startBackgroundServices() {
+        if (AiClient.prefs(this).getBoolean("wake_enabled", true)
+                && Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED
+                && SpeechRecognizer.isRecognitionAvailable(this)) {
+            VoiceWakeService.resume();
+            try {
+                startService(new Intent(this, VoiceWakeService.class));
+            } catch (Exception ignored) {
+                // Background start restrictions; the overlay path retries.
+            }
+        }
+        if (!NotificationReaderService.isRunning()) {
+            addBot("NOTE: for notification powers, enable JARVIS HUD under "
+                    + "Settings -> Apps -> Special access -> "
+                    + "Notification access.", false);
+        }
+        refreshStatus();
     }
 
     /**
@@ -127,6 +152,10 @@ public class MainActivity extends Activity {
                     .putString("model", str(i.getStringExtra("cfg_model")))
                     .apply();
         }
+        if (i.getBooleanExtra("cfg_start_voice", false)) {
+            i.removeExtra("cfg_start_voice");
+            pendingVoice = true;
+        }
     }
 
     private static String str(String s) {
@@ -138,6 +167,10 @@ public class MainActivity extends Activity {
         super.onResume();
         ticker.post(tickTask);
         refreshStatus();
+        if (pendingVoice) {
+            pendingVoice = false;
+            input.post(this::mic);
+        }
     }
 
     @Override
@@ -208,6 +241,10 @@ public class MainActivity extends Activity {
         }
 
         if (handleScreenCommand(text)) {
+            return;
+        }
+
+        if (handleNotificationCommand(text)) {
             return;
         }
 
@@ -417,6 +454,43 @@ public class MainActivity extends Activity {
         return true;
     }
 
+    // ------------------------------------------------------ notifications
+
+    /** Handles "read notifications", "any new messages?", "clear them". */
+    private boolean handleNotificationCommand(String text) {
+        String q = text.toLowerCase(Locale.ROOT).trim();
+        boolean askClear = q.matches(".*(clear|dismiss|remove).*(notification|alert).*")
+                || q.equals("clear notifications");
+        boolean askRead = q.matches(".*\\b(notification|notifications|alerts?)\\b.*")
+                || q.contains("any new messages")
+                || q.contains("what did i miss");
+        if (!askRead && !askClear) {
+            return false;
+        }
+        if (!NotificationReaderService.isRunning()) {
+            addBot("Notification access is not enabled yet, sir. Turn it on in "
+                    + "Settings -> Apps -> Special access -> "
+                    + "Notification access -> JARVIS HUD.", true);
+            return true;
+        }
+        if (askClear && !askRead) {
+            boolean ok = NotificationReaderService.clearAll();
+            addBot(ok ? "All notifications cleared, sir."
+                    : "I could not clear them on this device, sir.", true);
+            return true;
+        }
+        int max = q.matches(".*(all|every).*") ? 20 : 5;
+        String out = NotificationReaderService.recentSummary(max);
+        if (out.isEmpty()) {
+            addBot("No notifications logged since I started listening, sir.", true);
+        } else {
+            String reply = "Latest notifications:\n" + out;
+            remember("assistant", reply);
+            addBot(reply, true);
+        }
+        return true;
+    }
+
     private void launchCamera() {
         Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
         if (i.resolveActivity(getPackageManager()) != null) {
@@ -531,6 +605,7 @@ public class MainActivity extends Activity {
         if (listening && recognizer != null) {
             recognizer.cancel();
             listening = false;
+            VoiceWakeService.resume();
             return;
         }
         if (Build.VERSION.SDK_INT >= 23
@@ -539,6 +614,7 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
             return;
         }
+        VoiceWakeService.pause();
         startListening();
     }
 
@@ -574,6 +650,7 @@ public class MainActivity extends Activity {
                 @Override
                 public void onError(int error) {
                     listening = false;
+                    VoiceWakeService.resume();
                     if (error == SpeechRecognizer.ERROR_NO_MATCH) {
                         toast("I did not catch that, sir.");
                     } else if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
@@ -584,6 +661,7 @@ public class MainActivity extends Activity {
                 @Override
                 public void onResults(Bundle results) {
                     listening = false;
+                    VoiceWakeService.resume();
                     ArrayList<String> hits =
                             results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     if (hits != null && !hits.isEmpty()) {
