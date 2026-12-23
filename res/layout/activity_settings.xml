@@ -164,6 +164,67 @@
             android:typeface="monospace" />
 
         <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="VOICE"
+            android:textColor="@color/cyan_dim"
+            android:textSize="12sp"
+            android:letterSpacing="0.1"
+            android:typeface="monospace" />
+
+        <Spinner
+            android:id="@+id/spinnerVoice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" />
+
+        <TextView
+            android:id="@+id/lblPitch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Pitch: 0.8"
+            android:textColor="@color/text_dim"
+            android:textSize="11sp"
+            android:typeface="monospace" />
+
+        <SeekBar
+            android:id="@+id/seekPitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="11" />
+
+        <TextView
+            android:id="@+id/lblRate"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Speed: 0.95"
+            android:textColor="@color/text_dim"
+            android:textSize="11sp"
+            android:typeface="monospace" />
+
+        <SeekBar
+            android:id="@+id/seekRate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="22" />
+
+        <TextView
+            android:id="@+id/btnTestVoice"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/btn_hud"
+            android:gravity="center"
+            android:text="TEST VOICE"
+            android:textColor="@color/cyan"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:typeface="monospace" />
+
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"

@@ -112,17 +112,27 @@ public class MainActivity extends Activity {
             send();
         }
 
+        // Lets automated checks open the configuration screen.
+        if (flag(getIntent(), "cfg_open_settings")) {
+            startActivity(new Intent(this, SettingsActivity.class));
+        }
+
         // Credits only on a genuine app open — never over a wake-word
         // launch or an automated test run.
         Intent setup = getIntent();
-        boolean automated = setup != null && (
-                setup.getBooleanExtra("cfg_silent", false)
-                        || setup.getBooleanExtra("cfg_start_voice", false)
-                        || (setup.getStringExtra("cfg_test_message") != null
-                        && !setup.getStringExtra("cfg_test_message").isEmpty()));
+        boolean automated = flag(setup, "cfg_silent")
+                || flag(setup, "cfg_start_voice")
+                || (setup != null && setup.getStringExtra("cfg_test_message") != null
+                && !setup.getStringExtra("cfg_test_message").isEmpty());
         if (!automated) {
             showCredits();
         }
+    }
+
+    /** Reads a true/false extra whether am sent it as string or boolean. */
+    private static boolean flag(Intent i, String name) {
+        return i != null && (i.getBooleanExtra(name, false)
+                || "true".equals(i.getStringExtra(name)));
     }
 
     /** Startup credit popup — dismissed with OK. */

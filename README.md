@@ -39,6 +39,7 @@ assets or code were copied from any existing app.
 - `what is the weather in kuala lumpur` — live conditions via wttr.in
 - Microphone button for voice input (Android speech recognition)
 - Spoken replies (text-to-speech), toggle in CFG
+- Voice picker (every English voice on your phone), pitch/speed sliders and a TEST VOICE button in CFG
 
 **Notifications** (screenshot below)
 

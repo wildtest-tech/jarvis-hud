@@ -134,17 +134,38 @@ public final class TtsSpeaker {
                 || result == TextToSpeech.LANG_NOT_SUPPORTED) {
             return;
         }
-        try {
-            // Deeper and unhurried: the calm, butler-like JARVIS tone.
-            tts.setPitch(0.8f);
-            tts.setSpeechRate(0.95f);
-        } catch (Exception ignored) {
-            // Engine quirks; defaults are fine.
-        }
+        applyPrefs();
         ready = true;
         if (!pending.isEmpty()) {
             speak(pending);
             pending = "";
+        }
+    }
+
+    /** Re-applies the saved voice, pitch and speed (safe to call anytime). */
+    public void applyPrefs() {
+        if (tts == null || destroyed) {
+            return;
+        }
+        try {
+            // Deeper and unhurried: the calm, butler-like JARVIS tone.
+            tts.setPitch(AiClient.prefs(appContext).getFloat("tts_pitch", 0.8f));
+            tts.setSpeechRate(AiClient.prefs(appContext).getFloat("tts_rate", 0.95f));
+        } catch (Exception ignored) {
+            // Engine quirks; defaults are fine.
+        }
+        try {
+            String name = AiClient.prefs(appContext).getString("tts_voice", "");
+            if (!name.isEmpty()) {
+                for (android.speech.tts.Voice v : tts.getVoices()) {
+                    if (v.getName().equals(name)) {
+                        tts.setVoice(v);
+                        break;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // Voice list unavailable; the language default stays.
         }
     }
 
