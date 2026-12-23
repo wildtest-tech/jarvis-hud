@@ -64,6 +64,15 @@ public class MainActivity extends Activity {
     private EditText input;
     private LinearLayout chatLog;
     private ScrollView scroll;
+    private LinearLayout inputRow;
+    private TextView quickScreen;
+    private TextView quickMemory;
+    private TextView quickLang;
+    private TextView navHome;
+    private TextView navChat;
+    private TextView navSettings;
+    private TextView navUpdates;
+    private TextView btnSend;
 
     private SpeechRecognizer recognizer;
     private boolean listening = false;
@@ -99,6 +108,15 @@ public class MainActivity extends Activity {
         input = findViewById(R.id.input);
         chatLog = findViewById(R.id.chatLog);
         scroll = findViewById(R.id.scroll);
+        inputRow = findViewById(R.id.inputRow);
+        quickScreen = findViewById(R.id.quickScreen);
+        quickMemory = findViewById(R.id.quickMemory);
+        quickLang = findViewById(R.id.quickLang);
+        navHome = findViewById(R.id.navHome);
+        navChat = findViewById(R.id.navChat);
+        navSettings = findViewById(R.id.navSettings);
+        navUpdates = findViewById(R.id.navUpdates);
+        btnSend = findViewById(R.id.btnSend);
 
         findViewById(R.id.btnSend).setOnClickListener(v -> send());
         findViewById(R.id.btnMic).setOnClickListener(v -> mic());
@@ -106,41 +124,27 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(this, SettingsActivity.class)));
         findViewById(R.id.navSettings).setOnClickListener(v ->
                 startActivity(new Intent(this, SettingsActivity.class)));
-        findViewById(R.id.btnChat).setOnClickListener(v -> scrollToBottom());
-        findViewById(R.id.navChat).setOnClickListener(v -> input.requestFocus());
-        findViewById(R.id.navHome).setOnClickListener(v -> {
-            scroll.post(() -> scroll.fullScroll(View.FOCUS_UP));
-            input.clearFocus();
-        });
-        findViewById(R.id.navUpdates).setOnClickListener(v -> {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
-                        "https://github.com/wildtest-tech/jarvis-hud/releases")));
-            } catch (Exception ignored) {
-                // No browser.
-            }
-        });
-        findViewById(R.id.quickScreen).setOnClickListener(v -> {
-            String screen = ScreenAgentService.readScreen();
-            addBot(screen == null ? "The screen agent is not enabled, sir."
-                    : "On screen: " + screen, true);
-        });
-        findViewById(R.id.quickNotes).setOnClickListener(v -> {
-            String reply = AssistantEngine.respond("open notes", this);
-            addBot(reply, true);
-        });
-        findViewById(R.id.quickVoice).setOnClickListener(v -> mic());
+        findViewById(R.id.btnChat).setOnClickListener(v -> showChat(true));
+        findViewById(R.id.navChat).setOnClickListener(v -> showChat(true));
+        findViewById(R.id.navHome).setOnClickListener(v -> showChat(false));
+        findViewById(R.id.navUpdates).setOnClickListener(v ->
+                startActivity(new Intent(this, UpdatesActivity.class)));
+        findViewById(R.id.quickScreen).setOnClickListener(v -> onScreenQuick());
+        findViewById(R.id.quickMemory).setOnClickListener(v -> recallMemories());
+        findViewById(R.id.quickLang).setOnClickListener(v -> toggleLanguage());
         findViewById(R.id.weatherCard).setOnClickListener(v -> refreshWeatherCard());
 
         handleSetupIntent(getIntent());
 
         subtitle.setText("LINK ESTABLISHED // " + AssistantEngine.dateLine());
-        greeting.setText(AssistantEngine.greeting());
         String mode = AiClient.isConfigured(this) ? "CLOUD AI READY" : "LOCAL CORE READY";
         addBot("SYSTEMS ONLINE. JARVIS " + mode + ". Ask me anything, sir.", false);
         HudSounds.play(this, HudSounds.BOOT);
         startBackgroundServices();
         refreshWeatherCard();
+
+        applyLanguage();
+        showChat(false);   // home first: the big sphere
 
         handleLaunchExtras(getIntent());
 
@@ -243,6 +247,10 @@ public class MainActivity extends Activity {
                     .putString("model", str(i.getStringExtra("cfg_model")))
                     .apply();
         }
+        String lang = i.getStringExtra("cfg_lang");
+        if ("ms".equals(lang) || "en".equals(lang)) {
+            AiClient.prefs(this).edit().putString("lang", lang).apply();
+        }
         if (i.getBooleanExtra("cfg_start_voice", false)) {
             i.removeExtra("cfg_start_voice");
             pendingVoice = true;
@@ -262,6 +270,9 @@ public class MainActivity extends Activity {
         if (flag(i, "cfg_open_settings")) {
             startActivity(new Intent(this, SettingsActivity.class));
         }
+        if (flag(i, "cfg_open_updates")) {
+            startActivity(new Intent(this, UpdatesActivity.class));
+        }
     }
 
     private static String str(String s) {
@@ -273,6 +284,7 @@ public class MainActivity extends Activity {
         super.onResume();
         ticker.post(tickTask);
         refreshStatus();
+        updateScreenCard();
         if (pendingVoice) {
             pendingVoice = false;
             input.post(this::mic);
@@ -296,7 +308,109 @@ public class MainActivity extends Activity {
     }
 
     private void refreshStatus() {
-        cellStatus.setText(ScreenAgentService.isRunning() ? "SYS AGENT" : "SYS ONLINE");
+        cellStatus.setText(ScreenAgentService.isRunning()
+                ? t("SYS AGENT", "EJEN SKRIN") : t("SYS ONLINE", "SISTEM AKTIF"));
+    }
+
+    // ------------------------------------------------- tabs, language, memory
+
+    /** Home shows the big sphere; chat brings back the log and input. */
+    private void showChat(boolean chat) {
+        scroll.setVisibility(chat ? View.VISIBLE : View.GONE);
+        inputRow.setVisibility(chat ? View.VISIBLE : View.GONE);
+        if (chat) {
+            scrollToBottom();
+        }
+    }
+
+    private boolean malay() {
+        return "ms".equals(AiClient.prefs(this).getString("lang", "en"));
+    }
+
+    /** Picks the English or Malay wording. */
+    private String t(String en, String ms) {
+        return malay() ? ms : en;
+    }
+
+    private String greetingMs() {
+        int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        if (hour < 12) {
+            return "Selamat pagi, tuan.";
+        }
+        if (hour < 15) {
+            return "Selamat tengah hari, tuan.";
+        }
+        if (hour < 19) {
+            return "Selamat petang, tuan.";
+        }
+        return "Selamat malam, tuan.";
+    }
+
+    /** Applies the chosen language to every label on the home screen. */
+    private void applyLanguage() {
+        boolean ms = malay();
+        greeting.setText(ms ? greetingMs() : AssistantEngine.greeting());
+        input.setHint(t("Ask JARVIS...", "Tanya JARVIS..."));
+        btnSend.setText(t("SEND", "HANTAR"));
+        navHome.setText(t("⌂\nHOME", "⌂\nUTAMA"));
+        navChat.setText(t("✉\nCHAT", "✉\nSEMBANG"));
+        navSettings.setText(t("⚙\nSET", "⚙\nTETAPAN"));
+        navUpdates.setText(t("↻\nNEWS", "↻\nBERITA"));
+        quickMemory.setText(t("◆\nMEMORIES\nrecall", "◆\nINGATAN\nsemula"));
+        quickLang.setText(t("◉\nLANGUAGE\nEN", "◉\nBAHASA\nMS"));
+        updateScreenCard();
+        refreshStatus();
+    }
+
+    private void updateScreenCard() {
+        boolean on = ScreenAgentService.isRunning();
+        quickScreen.setText(t("▣\nSCREEN\n", "▣\nSKRIN\n")
+                + (on ? t("read", "baca") : t("no access", "tiada akses")));
+    }
+
+    /** SCREEN quick action: says whether access is granted, then reads. */
+    private void onScreenQuick() {
+        if (!ScreenAgentService.isRunning()) {
+            addBot(t("Screen access is off, sir. Enable JARVIS HUD under "
+                            + "Settings → Accessibility (or CFG), then tap again.",
+                    "Akses skrin belum dibuka, tuan. Hidupkan JARVIS HUD di "
+                            + "Tetapan → Kebolehcapaian, kemudian ketik lagi."), true);
+            return;
+        }
+        String screen = ScreenAgentService.readScreen();
+        addBot(screen == null
+                        ? t("I could not read the screen, sir.",
+                        "Saya tidak dapat membaca skrin, tuan.")
+                        : t("On screen: ", "Di skrin: ") + screen,
+                true);
+    }
+
+    /** MEMORIES quick action: replays the recent conversation memory. */
+    private void recallMemories() {
+        if (history.isEmpty()) {
+            addBot(t("Nothing in memory yet, sir. Talk to me and I will remember.",
+                    "Tiada apa dalam ingatan lagi, tuan. Bercakap dengan saya dan saya akan ingat."), true);
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        int from = Math.max(0, history.size() - 8);
+        for (int i = from; i < history.size(); i++) {
+            String h = history.get(i);
+            String who = h.startsWith("user") ? t("You: ", "Anda: ") : t("Me: ", "Saya: ");
+            int nl = h.indexOf('\n');
+            sb.append(who).append(nl >= 0 ? h.substring(nl + 1) : h).append('\n');
+        }
+        addBot(t("Here is what I remember, sir:\n", "Ini yang saya ingat, tuan:\n")
+                + sb.toString().trim(), true);
+    }
+
+    private void toggleLanguage() {
+        AiClient.prefs(this).edit()
+                .putString("lang", malay() ? "en" : "ms")
+                .apply();
+        applyLanguage();
+        addBot(malay() ? "Bahasa ditukar ke Bahasa Melayu, tuan."
+                : "Language switched to English, sir.", true);
     }
 
     /** Fills the weather card from wttr.in (falls back to the one-liner). */
@@ -337,6 +451,7 @@ public class MainActivity extends Activity {
         if (text.isEmpty()) {
             return;
         }
+        showChat(true);
         input.setText("");
         addUser(text);
         HudSounds.play(this, HudSounds.SEND);
@@ -398,7 +513,7 @@ public class MainActivity extends Activity {
                     + AssistantEngine.batteryPercent(this) + "%, network "
                     + AssistantEngine.networkType(this) + ", local time "
                     + AssistantEngine.timeLine() + ".";
-            cellStatus.setText("THINKING");
+            cellStatus.setText(t("THINKING", "BERFIKIR"));
             AiClient.ask(this, SYSTEM_PROMPT + " " + status, history, text,
                     new AiClient.Callback() {
                         @Override

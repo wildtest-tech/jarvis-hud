@@ -7,6 +7,7 @@ import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.util.AttributeSet;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.animation.LinearInterpolator;
 
@@ -15,11 +16,14 @@ import java.util.Random;
 /**
  * Original particle-sphere HUD animation: a slowly rotating globe of
  * glowing dots inside a halo ring, drawn entirely from code.
+ * Touch and drag it: the sphere follows your finger and settles like
+ * a calm wave when you let go.
  */
 public class ParticleSphereView extends View {
 
     private static final int POINTS = 950;
     private static final float TILT = -0.35f;
+    private static final float MAX_TILT = 0.6f;
 
     private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -34,6 +38,14 @@ public class ParticleSphereView extends View {
     private float yaw;
     private float cx, cy, radius;
     private Shader glowShader;
+
+    // Drag state: the finger adds to the slow orbit and settles back.
+    private float dragYaw;
+    private float dragTilt;
+    private float velYaw;
+    private float velTilt;
+    private boolean touching;
+    private float lastX, lastY;
 
     public ParticleSphereView(Context context) {
         this(context, null);
@@ -98,6 +110,64 @@ public class ParticleSphereView extends View {
         ring.setColor(0x2E5C7CFF);
     }
 
+    // ------------------------------------------------------------- touching
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                touching = true;
+                lastX = e.getX();
+                lastY = e.getY();
+                velYaw = 0f;
+                velTilt = 0f;
+                return true;
+            case MotionEvent.ACTION_MOVE: {
+                float dx = e.getX() - lastX;
+                float dy = e.getY() - lastY;
+                lastX = e.getX();
+                lastY = e.getY();
+                dragYaw += dx * 0.008f;
+                dragTilt = clamp(dragTilt + dy * 0.005f);
+                velYaw = dx * 0.008f;
+                velTilt = dy * 0.005f;
+                invalidate();
+                return true;
+            }
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                touching = false;
+                postOnAnimation(settle);
+                return true;
+            default:
+                return super.onTouchEvent(e);
+        }
+    }
+
+    /** Inertia after release: the ball glides and eases back, like a wave. */
+    private final Runnable settle = new Runnable() {
+        @Override
+        public void run() {
+            if (touching) {
+                return;
+            }
+            velYaw *= 0.92f;
+            velTilt *= 0.92f;
+            dragYaw += velYaw;
+            dragTilt = clamp(dragTilt + velTilt);
+            dragTilt *= 0.985f;   // tilt drifts home
+            invalidate();
+            if (Math.abs(velYaw) > 0.0002f || Math.abs(velTilt) > 0.0002f
+                    || Math.abs(dragTilt) > 0.001f) {
+                postOnAnimation(this);
+            }
+        }
+    };
+
+    private static float clamp(float tilt) {
+        return Math.max(-MAX_TILT, Math.min(MAX_TILT, tilt));
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         if (radius <= 0) {
@@ -108,10 +178,12 @@ public class ParticleSphereView extends View {
         canvas.drawCircle(cx, cy, radius * 1.6f, glow);
         canvas.drawCircle(cx, cy, radius * 1.18f, ring);
 
-        float sinY = (float) Math.sin(yaw);
-        float cosY = (float) Math.cos(yaw);
-        float sinX = (float) Math.sin(TILT);
-        float cosX = (float) Math.cos(TILT);
+        float totalYaw = yaw + dragYaw;
+        float totalTilt = TILT + dragTilt;
+        float sinY = (float) Math.sin(totalYaw);
+        float cosY = (float) Math.cos(totalYaw);
+        float sinX = (float) Math.sin(totalTilt);
+        float cosX = (float) Math.cos(totalTilt);
 
         for (int i = 0; i < POINTS; i++) {
             // Rotate around Y (spin), then X (tilt).
