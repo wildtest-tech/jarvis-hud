@@ -272,6 +272,32 @@
             android:typeface="monospace" />
 
         <TextView
+            android:id="@+id/btnNextVoice"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/btn_hud"
+            android:gravity="center"
+            android:text="NEXT VOICE  (audition each one)"
+            android:textColor="@color/cyan"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:typeface="monospace" />
+
+        <TextView
+            android:id="@+id/btnTtsSettings"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/btn_hud"
+            android:gravity="center"
+            android:text="OPEN SYSTEM TTS SETTINGS"
+            android:textColor="@color/cyan"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:typeface="monospace" />
+
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"

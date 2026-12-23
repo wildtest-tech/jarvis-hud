@@ -109,6 +109,33 @@ public class SettingsActivity extends Activity {
         findViewById(R.id.btnPresetDeep).setOnClickListener(
                 v -> applyPreset(0.6f, 0.85f));
 
+        // Cycles the picker so each installed voice can be heard in turn.
+        findViewById(R.id.btnNextVoice).setOnClickListener(v -> {
+            int count = voiceNames.size();
+            if (count == 0) {
+                return;
+            }
+            int next = (spinnerVoice.getSelectedItemPosition() + 1) % count;
+            spinnerVoice.setSelection(next);
+            persistVoiceSettings();
+            TtsSpeaker speaker = TtsSpeaker.get(this);
+            speaker.applyPrefs();
+            speaker.speak("Good evening, sir. All systems are online.");
+        });
+
+        findViewById(R.id.btnTtsSettings).setOnClickListener(v -> {
+            try {
+                startActivity(new Intent("com.android.settings.TTS_SETTINGS"));
+            } catch (Exception e) {
+                try {
+                    startActivity(new Intent(Settings.ACTION_SETTINGS));
+                } catch (Exception ignored) {
+                    Toast.makeText(this, "No settings screen available, sir.",
+                            Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+
         save.setOnClickListener(v -> save());
 
         findViewById(R.id.btnFree).setOnClickListener(v -> {
