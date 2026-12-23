@@ -3,6 +3,7 @@ package com.jarvis.hud;
 import android.Manifest;
 import android.accessibilityservice.AccessibilityService;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -110,6 +111,41 @@ public class MainActivity extends Activity {
             input.setText(test);
             send();
         }
+
+        if (!getIntent().getBooleanExtra("cfg_silent", false)) {
+            showCredits();
+        }
+    }
+
+    /** Startup credit popup — dismissed with OK. */
+    private void showCredits() {
+        AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle("CREDITS")
+                .setMessage("JARVIS HUD\n\n"
+                        + "Made by\nShakamarrol\n\n"
+                        + "in collaboration with\nAntigem\n\n"
+                        + "Thank you for using JARVIS, sir.")
+                .setCancelable(true)
+                .setPositiveButton("OK", null)
+                .create();
+        d.setOnShowListener(di -> {
+            try {
+                d.getWindow().setBackgroundDrawableResource(R.drawable.bg_cell);
+                TextView msg = d.findViewById(android.R.id.message);
+                if (msg != null) {
+                    msg.setTextColor(getResources().getColor(R.color.text_dim));
+                }
+                TextView title = d.findViewById(android.R.id.title);
+                if (title != null) {
+                    title.setTextColor(getResources().getColor(R.color.cyan));
+                }
+                android.widget.Button ok = d.getButton(AlertDialog.BUTTON_POSITIVE);
+                ok.setTextColor(getResources().getColor(R.color.cyan));
+            } catch (Exception ignored) {
+                // Styling is cosmetic; the dialog works regardless.
+            }
+        });
+        d.show();
     }
 
     /** Starts the wake-word loop and notification reader when enabled. */

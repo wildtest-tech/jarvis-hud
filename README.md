@@ -57,6 +57,8 @@ assets or code were copied from any existing app.
 - `go back` / `go home` / `recents` — global navigation
 
 **Extras**
+- **Credits popup** on launch — "Made by Shakamarrol in collaboration
+  with Antigem", dismissed with OK (pass `-e cfg_silent true` to skip)
 - Floating, draggable reactor bubble overlay (tap to reopen the HUD)
 - Config screen (CFG cell) for API base URL, key and model
 
